@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Let Me Shit — Doodle Fart Flyer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Fredoka', 'Patrick Hand', cursive, sans-serif;
+      background: #1a1a2e;
+      touch-action: none;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .doodle-box {
+      border: 3.5px solid #18181b;
+      box-shadow: 4px 4px 0px #18181b;
+      border-radius: 18px;
+    }
+    .doodle-btn {
+      border: 3.5px solid #18181b;
+      box-shadow: 0 5px 0 #18181b;
+      border-radius: 16px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      cursor: pointer;
+    }
+    .doodle-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #18181b;
+    }
+    .doodle-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #18181b;
+    }
+    .doodle-pill {
+      border: 3px solid #18181b;
+      box-shadow: 2px 3px 0 #18181b;
+      border-radius: 999px;
+    }
+    .text-stroke {
+      -webkit-text-stroke: 2.5px #18181b;
+      paint-order: stroke fill;
+      text-shadow: 3px 4px 0 #18181b;
+    }
+    .text-stroke-sm {
+      -webkit-text-stroke: 1.5px #18181b;
+      paint-order: stroke fill;
+      text-shadow: 1.5px 2px 0 #18181b;
+    }
+    @keyframes wobble {
+      0%, 100% { transform: rotate(-1.5deg) scale(1); }
+      50% { transform: rotate(1.5deg) scale(1.03); }
+    }
+    .animate-wobble {
+      animation: wobble 2.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden select-none">
+
+  <!-- Main Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD Overlay (Visible during gameplay) -->
+  <div id="hud" class="pointer-events-none fixed inset-0 z-10 hidden flex-col justify-between p-2 sm:p-3">
+    <!-- Top HUD Row -->
+    <div class="flex flex-wrap items-start justify-between gap-2 w-full">
+      <!-- Left: Player Name, Score, Distance, Coins, Pranks, Biome, Combo -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="doodle-pill bg-white px-2.5 py-1 flex items-center gap-1">
+            <span class="text-xs">🧑</span>
+            <span id="hudName" class="text-xs sm:text-sm font-bold text-zinc-900 max-w-[90px] truncate">Player</span>
+          </div>
+          <div class="doodle-pill bg-amber-300 px-3 py-1 flex items-center gap-1.5">
+            <span class="text-xs font-bold text-zinc-900">SCORE</span>
+            <span id="hudScore" class="text-sm sm:text-lg font-bold text-white text-stroke-sm">0</span>
+          </div>
+          <div class="doodle-pill bg-yellow-300 px-2.5 py-1 flex items-center gap-1">
+            <span class="text-xs">🪙</span>
+            <span id="hudCoins" class="text-xs sm:text-sm font-bold text-zinc-900">0</span>
+          </div>
+          <div class="doodle-pill bg-lime-300 px-2.5 py-1 flex items-center gap-1">
+            <span class="text-xs">💩</span>
+            <span id="hudPranks" class="text-xs sm:text-sm font-bold text-zinc-900">0</span>
+          </div>
+          <div class="doodle-pill bg-white/95 px-2.5 py-1 flex items-center gap-1">
+            <span id="hudDist" class="text-xs sm:text-sm font-bold text-zinc-900">0m</span>
+          </div>
+          <div id="hudBiome" class="doodle-pill bg-sky-300 px-2.5 py-1 text-xs sm:text-sm font-bold text-zinc-900">
+            🏡 Suburbs
+          </div>
+        </div>
+
+        <!-- Combo Bar -->
+        <div id="comboWrap" class="hidden items-center gap-2">
+          <div class="doodle-pill bg-fuchsia-400 px-2.5 py-0.5 text-xs sm:text-sm font-bold text-white text-stroke-sm">
+            COMBO x<span id="hudCombo">1</span>
+          </div>
+          <div class="w-24 sm:w-32 h-3 bg-zinc-900 rounded-full p-0.5">
+            <div id="hudComboBar" class="h-full bg-yellow-300 rounded-full transition-all duration-75" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Active Powerups -->
+        <div id="powerupBadges" class="flex flex-wrap gap-1 mt-0.5"></div>
+      </div>
+
+      <!-- Center: Gas Meter, Shit Meter & Turbo Meter -->
+      <div class="flex flex-col gap-1 w-56 sm:w-80">
+        <div class="grid grid-cols-2 gap-1.5">
+          <!-- Gas Meter -->
+          <div class="bg-white/92 doodle-pill px-2 py-0.5">
+            <div class="flex justify-between items-center text-[10px] font-bold text-zinc-900 px-1">
+              <span>💨 GAS</span>
+              <span id="hudGasPct">100%</span>
+            </div>
+            <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden p-0.5">
+              <div id="hudGasBar" class="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-500 transition-all duration-75" style="width: 100%"></div>
+            </div>
+          </div>
+          <!-- Shit Meter -->
+          <div class="bg-white/92 doodle-pill px-2 py-0.5">
+            <div class="flex justify-between items-center text-[10px] font-bold text-zinc-900 px-1">
+              <span>💩 SHIT</span>
+              <span id="hudShitPct">50%</span>
+            </div>
+            <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden p-0.5">
+              <div id="hudShitBar" class="h-full rounded-full bg-gradient-to-r from-amber-600 to-yellow-700 transition-all duration-75" style="width: 50%"></div>
+            </div>
+          </div>
+        </div>
+        <!-- Turbo Meter -->
+        <div class="bg-white/92 doodle-pill px-2 py-0.5">
+          <div class="flex justify-between items-center text-[10px] font-bold text-zinc-900 px-1">
+            <span>🔥 TURBO [SHIFT / E]</span>
+            <span id="hudTurboPct">0%</span>
+          </div>
+          <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden p-0.5">
+            <div id="hudTurboBar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 transition-all duration-75" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Best Score, Mute, Pause -->
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <div class="hidden lg:flex doodle-pill bg-purple-200 px-2.5 py-1 text-xs font-bold text-zinc-900 items-center gap-1">
+          <span>🏆</span>
+          <span id="hudBest">0</span>
+        </div>
+        <button id="muteBtn" class="doodle-btn bg-white px-2.5 py-1.5 text-base" title="Toggle Sound">🔊</button>
+        <button id="pauseBtn" class="doodle-btn bg-amber-300 px-3 py-1.5 text-sm font-bold text-zinc-900" title="Pause (P / Esc)">⏸</button>
+      </div>
+    </div>
+
+    <!-- Bottom On-Screen Action Buttons -->
+    <div class="flex items-end justify-between w-full px-1 pb-1 sm:px-3 sm:pb-2">
+      <!-- Left: Splat Jet Button -->
+      <button id="btnSplat" class="pointer-events-auto doodle-btn bg-amber-700 hover:bg-amber-600 text-white px-4 py-3 sm:px-5 sm:py-3.5 flex items-center gap-2 opacity-95">
+        <span class="text-xl sm:text-2xl">💦</span>
+        <div class="text-left leading-tight">
+          <div class="text-xs sm:text-sm font-bold text-stroke-sm">SPLAT JET</div>
+          <div class="text-[10px] text-amber-200 font-semibold">[Q / S / ↓]</div>
+        </div>
+      </button>
+
+      <!-- Right: Turbo Fart Burst Button -->
+      <button id="btnTurbo" class="pointer-events-auto doodle-btn bg-gradient-to-r from-orange-500 to-pink-500 text-white px-4 py-3 sm:px-5 sm:py-3.5 flex items-center gap-2 opacity-95">
+        <span class="text-xl sm:text-2xl">🚀</span>
+        <div class="text-left leading-tight">
+          <div class="text-xs sm:text-sm font-bold text-stroke-sm">TURBO FART</div>
+          <div class="text-[10px] text-yellow-200 font-semibold">[SHIFT / E]</div>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="startScreen" class="fixed inset-0 z-20 flex items-center justify-center p-3 sm:p-5 bg-black/25 backdrop-blur-[2px]">
+    <div class="doodle-box bg-[#fffdf5] w-full max-w-3xl p-4 sm:p-6 flex flex-col items-center text-center max-h-[96vh] overflow-y-auto">
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-1.5">
+        <div class="doodle-pill bg-lime-300 px-3 py-0.5 text-xs font-bold text-zinc-900">
+          💨 MEGA GAS & SHIT BLASTER
+        </div>
+        <div class="doodle-pill bg-yellow-300 px-3 py-0.5 text-xs font-bold text-zinc-900">
+          🪙 <span id="startCoins">0</span> COINS
+        </div>
+      </div>
+
+      <h1 class="animate-wobble text-5xl sm:text-6xl font-bold tracking-wide text-amber-400 text-stroke leading-none mb-2">
+        Let Me Shit
+      </h1>
+
+      <!-- Player Name Input -->
+      <div class="flex items-center justify-center gap-2 mb-3 w-full max-w-sm">
+        <label for="playerNameInput" class="text-xs sm:text-sm font-bold text-zinc-800 whitespace-nowrap">🧑 Name:</label>
+        <input id="playerNameInput" type="text" maxlength="16" placeholder="Doodle Hero"
+               class="w-full px-3 py-1.5 rounded-xl border-2 border-zinc-900 bg-white text-zinc-900 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-2.5 mb-3">
+        <button id="playBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-xl px-8 py-2.5">
+          ▶ PLAY NOW
+        </button>
+        <button id="shopToggleBtn" class="doodle-btn bg-sky-300 hover:bg-sky-200 text-zinc-900 font-bold text-base px-5 py-2.5">
+          🎨 SKINS & COLORS
+        </button>
+        <button id="lbToggleBtn" class="doodle-btn bg-purple-300 hover:bg-purple-200 text-zinc-900 font-bold text-base px-5 py-2.5">
+          🏆 TOP 5
+        </button>
+      </div>
+
+      <!-- Skins & Shit Colors Panel -->
+      <div id="shopPanel" class="hidden w-full bg-amber-50 doodle-box p-3 mb-3 text-left">
+        <div class="flex justify-between items-center mb-2">
+          <div class="text-sm font-bold text-zinc-900">👕 Flyer Skins</div>
+          <div class="text-xs font-bold text-amber-800">🪙 <span id="shopCoins">0</span></div>
+        </div>
+        <div id="skinGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3"></div>
+        <div class="text-sm font-bold text-zinc-900 mb-2">💩 Select Shit Color (Buy with Coins!)</div>
+        <div id="shitColorGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- Top 5 Leaderboard Panel -->
+      <div id="lbPanel" class="hidden w-full bg-purple-50 doodle-box p-3 mb-3">
+        <div class="text-sm font-bold text-zinc-900 mb-2">🏆 Top 5 All-Time Legends</div>
+        <div id="lbList" class="flex flex-col gap-1 text-left text-xs sm:text-sm"></div>
+      </div>
+
+      <!-- Starting Region Select -->
+      <div class="w-full mb-3">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">7 Dynamic Regions (Auto-cycles every 200m!)</div>
+        <div class="flex flex-wrap justify-center gap-1.5" id="biomeSelect"></div>
+      </div>
+
+      <!-- Controls Guide -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full text-left">
+        <div class="bg-sky-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="font-bold text-xs text-zinc-900">💨 Fly Up</div>
+          <div class="text-[10px] text-zinc-700">Space / W / ↑ / Hold Touch</div>
+        </div>
+        <div class="bg-pink-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="font-bold text-xs text-zinc-900">🚀 Turbo Fart</div>
+          <div class="text-[10px] text-zinc-700">Shift / E or Button</div>
+        </div>
+        <div class="bg-amber-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="font-bold text-xs text-zinc-900">💦 Splat Jet</div>
+          <div class="text-[10px] text-zinc-700">Q / S / ↓ or Button</div>
+        </div>
+        <div class="bg-lime-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="font-bold text-xs text-zinc-900">🏪 Drive-Thru</div>
+          <div class="text-[10px] text-zinc-700">KFC, Jollibee = Boost!</div>
+        </div>
+      </div>
+
+      <!-- Best Stats Footer -->
+      <div class="mt-2.5 flex flex-wrap justify-center gap-4 text-xs font-bold text-zinc-700">
+        <span>🏆 Best: <span id="startBestScore" class="text-zinc-900">0</span></span>
+        <span>💩 Total Pranks: <span id="startTotalPranks" class="text-zinc-900">0</span></span>
+        <span>📏 Best Dist: <span id="startBestDist" class="text-zinc-900">0m</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="pauseScreen" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+    <div class="doodle-box bg-[#fffdf5] p-6 sm:p-8 text-center max-w-sm w-full">
+      <h2 class="text-4xl font-bold text-amber-400 text-stroke mb-4">PAUSED</h2>
+      <div class="flex flex-col gap-3">
+        <button id="resumeBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-lg py-2.5">▶ RESUME</button>
+        <button id="pauseRestartBtn" class="doodle-btn bg-sky-300 hover:bg-sky-200 text-zinc-900 font-bold text-lg py-2.5">🔄 RESTART</button>
+        <button id="pauseMenuBtn" class="doodle-btn bg-white hover:bg-zinc-100 text-zinc-900 font-bold text-lg py-2.5">🏠 MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameOverScreen" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-sm">
+    <div class="doodle-box bg-[#fffdf5] p-5 sm:p-6 text-center max-w-md w-full max-h-[95vh] overflow-y-auto">
+      <div class="text-4xl mb-1">💥🧻</div>
+      <h2 class="text-4xl font-bold text-rose-400 text-stroke mb-1">WIPED OUT!</h2>
+      <p id="goPlayerTag" class="text-xs font-bold text-purple-700 mb-0.5"></p>
+      <p id="gameOverReason" class="text-sm font-bold text-zinc-600 mb-3">Ran out of gas!</p>
+
+      <!-- Stats Grid -->
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="bg-amber-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="text-[10px] font-bold text-zinc-600">SCORE</div>
+          <div id="goScore" class="text-2xl font-bold text-zinc-900">0</div>
+        </div>
+        <div class="bg-purple-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="text-[10px] font-bold text-zinc-600">BEST SCORE</div>
+          <div id="goBest" class="text-2xl font-bold text-zinc-900">0</div>
+        </div>
+        <div class="bg-lime-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="text-[10px] font-bold text-zinc-600">💩 PRANKS</div>
+          <div id="goPranks" class="text-2xl font-bold text-zinc-900">0</div>
+        </div>
+        <div class="bg-yellow-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="text-[10px] font-bold text-zinc-600">🪙 COINS EARNED</div>
+          <div id="goCoins" class="text-2xl font-bold text-zinc-900">0</div>
+        </div>
+      </div>
+
+      <div class="flex justify-center gap-3 bg-fuchsia-100 border-2 border-zinc-900 rounded-xl p-1.5 mb-3 text-xs font-bold text-zinc-800">
+        <span>📏 Dist: <span id="goDist">0m</span></span>
+        <span>•</span>
+        <span>🔥 Max Combo: <span id="goMaxCombo" class="text-fuchsia-700">x1</span></span>
+      </div>
+
+      <!-- Newly Unlocked Skin Notification -->
+      <div id="goUnlockBox" class="hidden bg-yellow-200 border-2 border-zinc-900 rounded-xl p-2 mb-3 text-xs font-bold text-zinc-900 animate-bounce">
+        🎉 NEW SKIN UNLOCKED: <span id="goUnlockName"></span>!
+      </div>
+
+      <!-- Mini Leaderboard -->
+      <div class="bg-white border-2 border-zinc-900 rounded-xl p-2 mb-3 text-left">
+        <div class="text-[11px] font-bold text-zinc-700 mb-1">🏆 Top 5 Leaderboard</div>
+        <div id="goLbList" class="flex flex-col gap-0.5 text-xs"></div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-2.5">
+        <button id="restartBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-lg px-6 py-2.5">
+          🔄 PLAY AGAIN
+        </button>
+        <button id="goMenuBtn" class="doodle-btn bg-sky-300 hover:bg-sky-200 text-zinc-900 font-bold text-base px-5 py-2.5">
+          🏠 MENU
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // CANVAS & RESPONSIVE DPR SIZING
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let GROUND_H = 104;
+  let GROUND_Y = H - GROUND_H;
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    GROUND_H = Math.max(82, Math.min(114, H * 0.16));
+    GROUND_Y = H - GROUND_H;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // =========================================================================
+  // SAVE DATA, SKINS, SHIT COLORS & LEADERBOARD
+  // =========================================================================
+  const STORAGE_KEY = 'let_me_shit_save_v2';
+
+  const SKINS = [
+    { id: 'classic', name: 'Classic Doodle', desc: 'White tee & blue jeans', reqText: 'Unlocked', unlocked: () => true, icon: '👕' },
+    { id: 'hero', name: 'Superhero Cape', desc: 'Red cape & bold mask', reqText: 'Score 1,000+', unlocked: s => s.bestScore >= 1000, icon: '🦸' },
+    { id: 'golden', name: 'Golden Legend', desc: 'Shiny solid gold suit', reqText: '15 Total Pranks', unlocked: s => s.totalPranks >= 15, icon: '👑' },
+    { id: 'space', name: 'Space Cadet', desc: 'Retro astronaut suit', reqText: 'Reach 500m', unlocked: s => s.bestDist >= 500, icon: '🧑‍🚀' },
+  ];
+
+  const SHIT_COLORS = [
+    { id: 'brown', name: 'Classic Brown', hex: '#78350f', cost: 0, icon: '💩' },
+    { id: 'lava', name: 'Lava Red', hex: '#dc2626', cost: 50, icon: '🌶️' },
+    { id: 'radio', name: 'Radioactive', hex: '#65a30d', cost: 100, icon: '☢️' },
+    { id: 'gold', name: 'Golden Royal', hex: '#eab308', cost: 200, icon: '👑' },
+    { id: 'purple', name: 'Cosmic Purple', hex: '#7e22ce', cost: 300, icon: '👾' },
+    { id: 'rainbow', name: 'Rainbow Unicorn', hex: 'rainbow', cost: 500, icon: '🦄' },
+  ];
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        return {
+          playerName: p.playerName || 'Doodle Hero',
+          bestScore: Number(p.bestScore) || 0,
+          totalPranks: Number(p.totalPranks) || 0,
+          bestDist: Number(p.bestDist) || 0,
+          coins: Number(p.coins) || 0,
+          selectedSkin: p.selectedSkin || 'classic',
+          selectedShitColor: p.selectedShitColor || 'brown',
+          ownedShitColors: Array.isArray(p.ownedShitColors) ? p.ownedShitColors : ['brown'],
+          leaderboard: Array.isArray(p.leaderboard) ? p.leaderboard : [],
+        };
+      }
+    } catch (e) {}
+    return {
+      playerName: 'Doodle Hero',
+      bestScore: 0,
+      totalPranks: 0,
+      bestDist: 0,
+      coins: 0,
+      selectedSkin: 'classic',
+      selectedShitColor: 'brown',
+      ownedShitColors: ['brown'],
+      leaderboard: [],
+    };
+  }
+
+  let saveData = loadSave();
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+  }
+
+  function getActiveShitHex() {
+    const id = saveData.selectedShitColor;
+    if (id === 'rainbow') {
+      const cols = ['#ef4444', '#f97316', '#facc15', '#4ade80', '#38bdf8', '#a855f7'];
+      return cols[Math.floor(timeElapsed * 14) % cols.length];
+    }
+    const found = SHIT_COLORS.find(c => c.id === id);
+    return found ? found.hex : '#78350f';
+  }
+
+  // =========================================================================
+  // 7 DYNAMIC BIOMES / REGIONS
+  // =========================================================================
+  const BIOMES = [
+    { name: 'Suburbs', icon: '🏡', skyTop: '#87CEFA', skyBot: '#E8F7FF', groundTop: '#65a30d', groundMain: '#78716c', gravity: 980, badgeClass: 'bg-sky-300' },
+    { name: 'Big City', icon: '🏙️', skyTop: '#f97316', skyBot: '#fde68a', groundTop: '#64748b', groundMain: '#475569', gravity: 980, badgeClass: 'bg-amber-300' },
+    { name: 'Fast Food Blvd', icon: '🍔', skyTop: '#fb7185', skyBot: '#fef08a', groundTop: '#b45309', groundMain: '#57534e', gravity: 980, badgeClass: 'bg-orange-300' },
+    { name: 'Tropical Beach', icon: '🏖️', skyTop: '#06b6d4', skyBot: '#cffafe', groundTop: '#fcd34d', groundMain: '#eab308', gravity: 940, badgeClass: 'bg-cyan-300' },
+    { name: 'Neon Tokyo', icon: '🗼', skyTop: '#312e81', skyBot: '#be185d', groundTop: '#a855f7', groundMain: '#1e1b4b', gravity: 980, badgeClass: 'bg-fuchsia-300' },
+    { name: 'Outer Space', icon: '🌌', skyTop: '#0f172a', skyBot: '#312e81', groundTop: '#94a3b8', groundMain: '#475569', gravity: 470, badgeClass: 'bg-indigo-300' },
+    { name: 'Volcano Sky', icon: '🌋', skyTop: '#7f1d1d', skyBot: '#f97316', groundTop: '#451a03', groundMain: '#292524', gravity: 1020, badgeClass: 'bg-rose-300' },
+  ];
+  let startingBiome = 0;
+
+  // =========================================================================
+  // FLOATING FAST-FOOD SHOPS
+  // =========================================================================
+  const SHOPS = [
+    { name: 'KFC', icon: '🍗', color: '#dc2626', accent: '#fef2f2', boostText: 'KFC BUCKET BOOST!!' },
+    { name: 'JOLLIBEE', icon: '🐝', color: '#ef4444', accent: '#fde047', boostText: 'CHICKENJOY POWER!!' },
+    { name: 'McDOODLE', icon: '🍟', color: '#f59e0b', accent: '#fef08a', boostText: 'SUPER SIZE GAS!!' },
+    { name: 'TACO VOLCANO', icon: '🌮', color: '#7e22ce', accent: '#fb923c', boostText: 'VOLCANO SPLAT!!' },
+    { name: 'DONUT KING', icon: '🍩', color: '#ec4899', accent: '#fbcfe8', boostText: 'SUGAR RUSH!!' },
+  ];
+
+  // =========================================================================
+  // WEB AUDIO API + WEB SPEECH API VOICE LINES
+  // =========================================================================
+  let audioCtx = null;
+  let muted = false;
+  let noiseBuffer = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      const bufSize = audioCtx.sampleRate * 1.2;
+      noiseBuffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  let lastSpeechAt = 0;
+  function speak(text, pitch = 1.1, rate = 1.05, force = false) {
+    if (muted || typeof window.speechSynthesis === 'undefined') return;
+    const now = performance.now();
+    if (!force && now - lastSpeechAt < 2600) return;
+    lastSpeechAt = now;
+    try {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.pitch = pitch;
+      utter.rate = rate;
+      utter.volume = 0.85;
+      window.speechSynthesis.speak(utter);
+    } catch (e) {}
+  }
+
+  let lastFartSound = 0;
+  function playFart(intensity = 1) {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    if (now - lastFartSound < 0.085) return;
+    lastFartSound = now;
+
+    const osc = ac.createOscillator();
+    const lfo = ac.createOscillator();
+    const lfoGain = ac.createGain();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = 'sawtooth';
+    const baseFreq = 65 + Math.random() * 45;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(38, baseFreq * 0.58), now + 0.14);
+
+    lfo.frequency.setValueAtTime(18 + Math.random() * 14, now);
+    lfoGain.gain.setValueAtTime(22, now);
+    lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(340 * intensity, now);
+    filter.Q.setValueAtTime(4, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11 * Math.min(intensity, 1.3), now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+    osc.connect(filter); filter.connect(gain); gain.connect(ac.destination);
+    osc.start(now); lfo.start(now);
+    osc.stop(now + 0.16); lfo.stop(now + 0.16);
+  }
+
+  function playTurbo() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(180, now);
+    filter.frequency.exponentialRampToValueAtTime(1100, now + 0.4);
+    filter.frequency.exponentialRampToValueAtTime(250, now + 1.0);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.01, now);
+    g.gain.linearRampToValueAtTime(0.24, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+    src.connect(filter); filter.connect(g); g.connect(ac.destination);
+    src.start(now); src.stop(now + 1.05);
+  }
+
+  let lastSplatSound = 0;
+  function playSplat() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    if (now - lastSplatSound < 0.07) return;
+    lastSplatSound = now;
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(520 + Math.random() * 240, now);
+    filter.frequency.exponentialRampToValueAtTime(160, now + 0.12);
+    filter.Q.setValueAtTime(5, now);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    src.connect(filter); filter.connect(g); g.connect(ac.destination);
+    src.start(now); src.stop(now + 0.14);
+  }
+
+  function playCoin() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(988, now);
+    osc.frequency.setValueAtTime(1319, now + 0.06);
+    g.gain.setValueAtTime(0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.21);
+  }
+
+  function playCashRegister() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    [1046, 1318, 1568, 2093].forEach((f, i) => {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now + i * 0.045);
+      g.gain.setValueAtTime(0.14, now + i * 0.045);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.28);
+      osc.connect(g); g.connect(ac.destination);
+      osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.3);
+    });
+  }
+
+  function playReliefChime() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    [523, 659, 784, 1046, 1318].forEach((f, i) => {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.07);
+      g.gain.setValueAtTime(0.11, now + i * 0.07);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.35);
+      osc.connect(g); g.connect(ac.destination);
+      osc.start(now + i * 0.07); osc.stop(now + i * 0.07 + 0.38);
+    });
+    speak('Ah, refreshing!', 1.2, 0.95, true);
+  }
+
+  function playEat(spicy = false) {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const notes = spicy ? [392, 523, 659, 784] : [330, 440, 554];
+    notes.forEach((f, i) => {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = spicy ? 'square' : 'triangle';
+      osc.frequency.setValueAtTime(f, now + i * 0.045);
+      g.gain.setValueAtTime(0.08, now + i * 0.045);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.12);
+      osc.connect(g); g.connect(ac.destination);
+      osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.13);
+    });
+  }
+
+  function playChime() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    [523, 659, 784, 1046].forEach((f, i) => {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.055);
+      g.gain.setValueAtTime(0.11, now + i * 0.055);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.24);
+      osc.connect(g); g.connect(ac.destination);
+      osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.25);
+    });
+  }
+
+  function playBurpShockwave() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(420, now);
+    osc.connect(f); f.connect(g); g.connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.5);
+  }
+
+  function playBoing() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(170, now);
+    osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.28);
+    osc.frequency.exponentialRampToValueAtTime(480, now + 0.4);
+    g.gain.setValueAtTime(0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.44);
+  }
+
+  function playPanic() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'triangle';
+    const start = 480 + Math.random() * 200;
+    osc.frequency.setValueAtTime(start, now);
+    osc.frequency.exponentialRampToValueAtTime(start * 1.6, now + 0.11);
+    osc.frequency.exponentialRampToValueAtTime(start * 0.9, now + 0.2);
+    g.gain.setValueAtTime(0.1, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.23);
+  }
+
+  function playWarnBeep() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(920, now);
+    g.gain.setValueAtTime(0.05, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.12);
+  }
+
+  function playThunder() {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuffer;
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(600, now);
+    f.frequency.exponentialRampToValueAtTime(90, now + 0.45);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    src.connect(f); f.connect(g); g.connect(ac.destination);
+    src.start(now); src.stop(now + 0.5);
+  }
+
+  // =========================================================================
+  // GAME STATE
+  // =========================================================================
+  let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
+  let score = 0;
+  let dist = 0;
+  let pranks = 0;
+  let runCoins = 0;
+  let combo = 1;
+  let maxCombo = 1;
+  let comboTimer = 0;
+  const COMBO_DURATION = 4.2;
+  let currentBiomeIdx = 0;
+  let speed = 290;
+  let scrollX = 0;
+  let timeElapsed = 0;
+  let screenShake = 0;
+
+  const player = {
+    x: 150, y: 200, vy: 0, r: 28,
+    gas: 100, shit: 50, turbo: 0,
+    turboTimer: 0, chiliTimer: 0, magnetTimer: 0,
+    reliefTimer: 0, hurtTimer: 0,
+    shield: false, invulnTimer: 0,
+    angle: 0, face: 'happy',
+    wasSplattingBig: false,
+  };
+
+  let particles = [];
+  let floatingTexts = [];
+  let pickups = [];
+  let shops = [];
+  let hazards = [];
+  let warningArrows = [];
+  let trampolines = [];
+  let npcs = [];
+  let shockwaves = [];
+  let splats = [];
+  let bgClouds = [];
+  let stars = [];
+
+  let pickupTimer = 0.5;
+  let shopTimer = 11.0;
+  let hazardTimer = 1.6;
+  let droneTimer = 4.5;
+  let trampTimer = 5.0;
+  let npcTimer = 0.4;
+
+  const input = { thrust: false, splat: false };
+
+  // =========================================================================
+  // UI REFERENCES
+  // =========================================================================
+  const hud = document.getElementById('hud');
+  const startScreen = document.getElementById('startScreen');
+  const pauseScreen = document.getElementById('pauseScreen');
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  const playerNameInput = document.getElementById('playerNameInput');
+
+  const hudName = document.getElementById('hudName');
+  const hudScore = document.getElementById('hudScore');
+  const hudCoins = document.getElementById('hudCoins');
+  const hudDist = document.getElementById('hudDist');
+  const hudPranks = document.getElementById('hudPranks');
+  const hudBiome = document.getElementById('hudBiome');
+  const hudBest = document.getElementById('hudBest');
+  const hudGasPct = document.getElementById('hudGasPct');
+  const hudGasBar = document.getElementById('hudGasBar');
+  const hudShitPct = document.getElementById('hudShitPct');
+  const hudShitBar = document.getElementById('hudShitBar');
+  const hudTurboPct = document.getElementById('hudTurboPct');
+  const hudTurboBar = document.getElementById('hudTurboBar');
+  const comboWrap = document.getElementById('comboWrap');
+  const hudCombo = document.getElementById('hudCombo');
+  const hudComboBar = document.getElementById('hudComboBar');
+  const powerupBadges = document.getElementById('powerupBadges');
+
+  function initBackground() {
+    bgClouds = [];
+    for (let i = 0; i < 8; i++) {
+      bgClouds.push({
+        x: Math.random() * W,
+        y: 40 + Math.random() * (GROUND_Y * 0.5),
+        s: 0.6 + Math.random() * 0.8,
+        speed: 18 + Math.random() * 25,
+      });
+    }
+    stars = [];
+    for (let i = 0; i < 60; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * (GROUND_Y - 20),
+        r: 1 + Math.random() * 2.2,
+        tw: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+  initBackground();
+
+  // Build biome select buttons
+  const biomeSelectEl = document.getElementById('biomeSelect');
+  BIOMES.forEach((b, idx) => {
+    const btn = document.createElement('button');
+    btn.dataset.biome = idx;
+    btn.className = `doodle-pill px-2.5 py-1 text-xs font-bold text-zinc-900 cursor-pointer ${idx === startingBiome ? b.badgeClass + ' ring-2 ring-zinc-900' : 'bg-white'}`;
+    btn.textContent = `${b.icon} ${b.name}`;
+    btn.onclick = () => {
+      startingBiome = idx;
+      currentBiomeIdx = idx;
+      refreshBiomeButtons();
+    };
+    biomeSelectEl.appendChild(btn);
+  });
+
+  function refreshBiomeButtons() {
+    biomeSelectEl.querySelectorAll('button').forEach((btn, idx) => {
+      btn.className = `doodle-pill px-2.5 py-1 text-xs font-bold text-zinc-900 cursor-pointer ${idx === startingBiome ? BIOMES[idx].badgeClass + ' ring-2 ring-zinc-900' : 'bg-white'}`;
+    });
+  }
+
+  function renderLeaderboard(containerEl) {
+    const list = saveData.leaderboard.slice(0, 5);
+    if (list.length === 0) {
+      containerEl.innerHTML = `<div class="text-zinc-500 text-center py-1">No scores yet. Be the first legend!</div>`;
+      return;
+    }
+    containerEl.innerHTML = list.map((entry, idx) => {
+      const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+      return `
+        <div class="flex items-center justify-between bg-white/80 rounded-lg px-2 py-1 border border-zinc-300">
+          <span class="font-bold text-zinc-900 truncate">${medal} ${entry.name}</span>
+          <span class="font-bold text-amber-700">${Number(entry.score).toLocaleString()} <span class="text-zinc-500 font-normal">(${entry.dist}m)</span></span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function refreshStartUI() {
+    playerNameInput.value = saveData.playerName;
+    document.getElementById('startCoins').textContent = saveData.coins.toLocaleString();
+    document.getElementById('shopCoins').textContent = saveData.coins.toLocaleString();
+    document.getElementById('startBestScore').textContent = Math.floor(saveData.bestScore).toLocaleString();
+    document.getElementById('startTotalPranks').textContent = saveData.totalPranks;
+    document.getElementById('startBestDist').textContent = Math.floor(saveData.bestDist) + 'm';
+    hudBest.textContent = Math.floor(saveData.bestScore).toLocaleString();
+
+    // Skins grid
+    const grid = document.getElementById('skinGrid');
+    grid.innerHTML = '';
+    SKINS.forEach(sk => {
+      const unlocked = sk.unlocked(saveData);
+      const selected = saveData.selectedSkin === sk.id;
+      const btn = document.createElement('button');
+      btn.className = `p-2 rounded-xl border-2 border-zinc-900 text-center transition ${
+        selected ? 'bg-lime-300 ring-2 ring-zinc-900' : unlocked ? 'bg-white hover:bg-amber-100' : 'bg-zinc-200 opacity-75'
+      }`;
+      btn.innerHTML = `
+        <div class="text-xl mb-0.5">${unlocked ? sk.icon : '🔒'}</div>
+        <div class="text-[11px] font-bold text-zinc-900">${sk.name}</div>
+        <div class="text-[9px] text-zinc-600">${unlocked ? (selected ? 'EQUIPPED' : sk.desc) : sk.reqText}</div>
+      `;
+      btn.onclick = () => {
+        if (!unlocked) return;
+        saveData.selectedSkin = sk.id;
+        persistSave();
+        playChime();
+        refreshStartUI();
+      };
+      grid.appendChild(btn);
+    });
+
+    // Shit colors grid
+    const scGrid = document.getElementById('shitColorGrid');
+    scGrid.innerHTML = '';
+    SHIT_COLORS.forEach(sc => {
+      const owned = saveData.ownedShitColors.includes(sc.id);
+      const selected = saveData.selectedShitColor === sc.id;
+      const swatch = sc.hex === 'rainbow'
+        ? 'background: linear-gradient(90deg,#ef4444,#facc15,#4ade80,#38bdf8,#a855f7);'
+        : `background: ${sc.hex};`;
+      const btn = document.createElement('button');
+      btn.className = `p-2 rounded-xl border-2 border-zinc-900 flex items-center gap-2 text-left transition ${
+        selected ? 'bg-lime-300 ring-2 ring-zinc-900' : owned ? 'bg-white hover:bg-amber-100' : 'bg-zinc-100 hover:bg-yellow-100'
+      }`;
+      btn.innerHTML = `
+        <span class="w-6 h-6 rounded-full border-2 border-zinc-900 shrink-0" style="${swatch}"></span>
+        <div class="leading-tight">
+          <div class="text-[11px] font-bold text-zinc-900">${sc.icon} ${sc.name}</div>
+          <div class="text-[9px] font-bold ${owned ? 'text-emerald-700' : 'text-amber-700'}">
+            ${selected ? 'EQUIPPED' : owned ? 'OWNED' : `🪙 ${sc.cost}`}
+          </div>
+        </div>
+      `;
+      btn.onclick = () => {
+        if (owned) {
+          saveData.selectedShitColor = sc.id;
+          persistSave();
+          playChime();
+          refreshStartUI();
+        } else if (saveData.coins >= sc.cost) {
+          saveData.coins -= sc.cost;
+          saveData.ownedShitColors.push(sc.id);
+          saveData.selectedShitColor = sc.id;
+          persistSave();
+          playCashRegister();
+          refreshStartUI();
+        }
+      };
+      scGrid.appendChild(btn);
+    });
+
+    renderLeaderboard(document.getElementById('lbList'));
+  }
+  refreshStartUI();
+
+  playerNameInput.addEventListener('input', () => {
+    const val = playerNameInput.value.trim();
+    saveData.playerName = val || 'Doodle Hero';
+    persistSave();
+  });
+
+  document.getElementById('shopToggleBtn').onclick = () => {
+    document.getElementById('shopPanel').classList.toggle('hidden');
+    document.getElementById('lbPanel').classList.add('hidden');
+  };
+  document.getElementById('lbToggleBtn').onclick = () => {
+    document.getElementById('lbPanel').classList.toggle('hidden');
+    document.getElementById('shopPanel').classList.add('hidden');
+  };
+
+  // =========================================================================
+  // START / PAUSE / GAME OVER
+  // =========================================================================
+  function startGame() {
+    ensureAudio();
+    saveData.playerName = playerNameInput.value.trim() || 'Doodle Hero';
+    persistSave();
+
+    gameState = 'playing';
+    score = 0;
+    dist = 0;
+    pranks = 0;
+    runCoins = 0;
+    combo = 1;
+    maxCombo = 1;
+    comboTimer = 0;
+    currentBiomeIdx = startingBiome;
+    speed = 290;
+    scrollX = 0;
+    timeElapsed = 0;
+    screenShake = 0;
+
+    player.x = Math.min(180, W * 0.22);
+    player.y = Math.min(220, GROUND_Y * 0.45);
+    player.vy = -80;
+    player.gas = 100;
+    player.shit = 60;
+    player.turbo = 35;
+    player.turboTimer = 0;
+    player.chiliTimer = 0;
+    player.magnetTimer = 0;
+    player.reliefTimer = 0;
+    player.hurtTimer = 0;
+    player.shield = false;
+    player.invulnTimer = 0.8;
+    player.angle = 0;
+    player.face = 'happy';
+    player.wasSplattingBig = false;
+
+    particles = [];
+    floatingTexts = [];
+    pickups = [];
+    shops = [];
+    hazards = [];
+    warningArrows = [];
+    trampolines = [];
+    npcs = [];
+    shockwaves = [];
+    splats = [];
+
+    pickupTimer = 0.4;
+    shopTimer = 9.0;
+    hazardTimer = 1.8;
+    droneTimer = 5.0;
+    trampTimer = 4.2;
+    npcTimer = 0.25;
+
+    for (let i = 0; i < 4; i++) spawnNPC(W * 0.28 + i * 240);
+
+    hudName.textContent = saveData.playerName;
+    startScreen.classList.add('hidden');
+    pauseScreen.classList.add('hidden');
+    pauseScreen.classList.remove('flex');
+    gameOverScreen.classList.add('hidden');
+    gameOverScreen.classList.remove('flex');
+    hud.classList.remove('hidden');
+    hud.classList.add('flex');
+  }
+
+  function togglePause() {
+    if (gameState === 'playing') {
+      gameState = 'paused';
+      pauseScreen.classList.remove('hidden');
+      pauseScreen.classList.add('flex');
+    } else if (gameState === 'paused') {
+      gameState = 'playing';
+      pauseScreen.classList.add('hidden');
+      pauseScreen.classList.remove('flex');
+    }
+  }
+
+  function triggerGameOver(reason) {
+    if (gameState === 'gameover') return;
+    gameState = 'gameover';
+    input.thrust = false;
+    input.splat = false;
+    player.face = 'dizzy';
+    screenShake = 14;
+    playThunder();
+
+    const prevUnlocked = SKINS.filter(s => s.unlocked(saveData)).map(s => s.id);
+    if (score > saveData.bestScore) saveData.bestScore = Math.floor(score);
+    if (dist > saveData.bestDist) saveData.bestDist = Math.floor(dist);
+    saveData.totalPranks += pranks;
+    saveData.coins += runCoins;
+
+    // Update Top 5 Leaderboard
+    saveData.leaderboard.push({
+      name: saveData.playerName,
+      score: Math.floor(score),
+      dist: Math.floor(dist),
+    });
+    saveData.leaderboard.sort((a, b) => b.score - a.score);
+    saveData.leaderboard = saveData.leaderboard.slice(0, 5);
+    persistSave();
+
+    const newlyUnlocked = SKINS.filter(s => !prevUnlocked.includes(s.id) && s.unlocked(saveData));
+
+    document.getElementById('goPlayerTag').textContent = `🧑 ${saveData.playerName}`;
+    document.getElementById('gameOverReason').textContent = reason;
+    document.getElementById('goScore').textContent = Math.floor(score).toLocaleString();
+    document.getElementById('goBest').textContent = Math.floor(saveData.bestScore).toLocaleString();
+    document.getElementById('goPranks').textContent = pranks;
+    document.getElementById('goCoins').textContent = runCoins;
+    document.getElementById('goDist').textContent = Math.floor(dist) + 'm';
+    document.getElementById('goMaxCombo').textContent = 'x' + maxCombo;
+
+    const unlockBox = document.getElementById('goUnlockBox');
+    if (newlyUnlocked.length > 0) {
+      document.getElementById('goUnlockName').textContent = newlyUnlocked.map(s => `${s.icon} ${s.name}`).join(', ');
+      unlockBox.classList.remove('hidden');
+      playChime();
+    } else {
+      unlockBox.classList.add('hidden');
+    }
+
+    renderLeaderboard(document.getElementById('goLbList'));
+
+    hud.classList.add('hidden');
+    hud.classList.remove('flex');
+    gameOverScreen.classList.remove('hidden');
+    gameOverScreen.classList.add('flex');
+    refreshStartUI();
+  }
+
+  document.getElementById('playBtn').onclick = startGame;
+  document.getElementById('restartBtn').onclick = startGame;
+  document.getElementById('pauseRestartBtn').onclick = startGame;
+  document.getElementById('resumeBtn').onclick = togglePause;
+  document.getElementById('pauseBtn').onclick = togglePause;
+  document.getElementById('muteBtn').onclick = () => {
+    muted = !muted;
+    document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+  };
+  const goToMenu = () => {
+    gameState = 'menu';
+    pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex');
+    gameOverScreen.classList.add('hidden'); gameOverScreen.classList.remove('flex');
+    hud.classList.add('hidden'); hud.classList.remove('flex');
+    startScreen.classList.remove('hidden');
+    refreshStartUI();
+  };
+  document.getElementById('pauseMenuBtn').onclick = goToMenu;
+  document.getElementById('goMenuBtn').onclick = goToMenu;
+
+  // =========================================================================
+  // SPECIAL ABILITIES & CONTROLS
+  // =========================================================================
+  function activateTurbo() {
+    if (gameState !== 'playing') return;
+    if (player.turbo >= 100 && player.turboTimer <= 0) {
+      player.turbo = 0;
+      player.turboTimer = 2.6;
+      player.invulnTimer = Math.max(player.invulnTimer, 2.8);
+      player.gas = Math.min(100, player.gas + 35);
+      screenShake = 12;
+      playTurbo();
+      addFloatingText(player.x, player.y - 45, 'TURBO FART!!', '#facc15', 26);
+      hazards = hazards.filter(h => {
+        if (Math.hypot(h.x - player.x, h.y - player.y) < 340) {
+          spawnBurst(h.x, h.y, '#fb923c', 12);
+          addScore(40, h.x, h.y);
+          return false;
+        }
+        return true;
+      });
+    } else if (player.turbo < 100) {
+      addFloatingText(player.x, player.y - 36, 'NEED 100% TURBO!', '#f87171', 15);
+    }
+  }
+
+  document.getElementById('btnTurbo').addEventListener('pointerdown', e => { e.stopPropagation(); activateTurbo(); });
+  const btnSplat = document.getElementById('btnSplat');
+  btnSplat.addEventListener('pointerdown', e => { e.stopPropagation(); if (gameState === 'playing') input.splat = true; });
+  btnSplat.addEventListener('pointerup', e => { e.stopPropagation(); input.splat = false; });
+  btnSplat.addEventListener('pointerleave', () => { input.splat = false; });
+  btnSplat.addEventListener('pointercancel', () => { input.splat = false; });
+
+  window.addEventListener('keydown', e => {
+    if (document.activeElement === playerNameInput) return;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (gameState === 'menu') { startGame(); return; }
+      input.thrust = true;
+    } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
+      e.preventDefault(); activateTurbo();
+    } else if (e.code === 'KeyQ' || e.code === 'KeyS' || e.code === 'ArrowDown') {
+      e.preventDefault(); input.splat = true;
+    } else if (e.code === 'KeyP' || e.code === 'Escape') {
+      togglePause();
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') input.thrust = false;
+    if (e.code === 'KeyQ' || e.code === 'KeyS' || e.code === 'ArrowDown') input.splat = false;
+  });
+
+  canvas.addEventListener('pointerdown', () => {
+    if (gameState === 'playing') { ensureAudio(); input.thrust = true; }
+  });
+  window.addEventListener('pointerup', () => { input.thrust = false; });
+  window.addEventListener('pointercancel', () => { input.thrust = false; });
+
+  // =========================================================================
+  // HELPERS
+  // =========================================================================
+  function addScore(base, x, y, label = '') {
+    const pts = Math.round(base * combo);
+    score += pts;
+    const text = label || (combo > 1 ? `+${pts} x${combo}!` : `+${pts}`);
+    const col = combo >= 4 ? '#f472b6' : combo >= 2 ? '#fde047' : '#ffffff';
+    addFloatingText(x, y, text, col, Math.min(24, 16 + combo * 1.4));
+  }
+  function bumpCombo() {
+    combo = Math.min(12, combo + 1);
+    if (combo > maxCombo) maxCombo = combo;
+    comboTimer = COMBO_DURATION;
+  }
+  function addFloatingText(x, y, text, color = '#fff', size = 18) {
+    floatingTexts.push({ x, y, vy: -65, text, color, size, life: 1.0, maxLife: 1.0 });
+  }
+  function spawnBurst(x, y, color, count = 10, speedMul = 1) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (60 + Math.random() * 160) * speedMul;
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        r: 4 + Math.random() * 6, color,
+        life: 0.45 + Math.random() * 0.35, maxLife: 0.8, outline: true,
+      });
+    }
+  }
+
+  // =========================================================================
+  // SPAWNERS
+  // =========================================================================
+  const PICKUP_TYPES = [
+    { type: 'burger', w: 28 }, { type: 'sandwich', w: 24 },
+    { type: 'coin', w: 24 }, { type: 'taco', w: 12 },
+    { type: 'burrito', w: 10 }, { type: 'bean', w: 7 },
+    { type: 'chili', w: 4 }, { type: 'shield', w: 4 },
+    { type: 'magnet', w: 4 }, { type: 'soda', w: 5 },
+  ];
+  function spawnPickup() {
+    let total = PICKUP_TYPES.reduce((a, b) => a + b.w, 0);
+    let r = Math.random() * total;
+    let chosen = 'burger';
+    for (const p of PICKUP_TYPES) { r -= p.w; if (r <= 0) { chosen = p.type; break; } }
+    const y = 70 + Math.random() * (GROUND_Y - 170);
+    pickups.push({ type: chosen, x: W + 60, y, baseY: y, bob: Math.random() * Math.PI * 2, r: 22 });
+  }
+
+  function spawnShop() {
+    const s = SHOPS[Math.floor(Math.random() * SHOPS.length)];
+    shops.push({
+      ...s,
+      x: W + 140,
+      y: 90 + Math.random() * (GROUND_Y * 0.45),
+      w: 136, h: 66,
+      collected: false,
+    });
+  }
+
+  function spawnHazard() {
+    const r = Math.random();
+    if (r < 0.4) {
+      hazards.push({ type: 'storm', x: W + 90, y: 75 + Math.random() * (GROUND_Y * 0.55), r: 36, vx: -speed * 0.9, boltTimer: 0.8 + Math.random() * 1.4, boltActive: 0 });
+    } else if (r < 0.75) {
+      hazards.push({ type: 'balloon', x: W + 70, y: 110 + Math.random() * (GROUND_Y - 220), r: 30, vx: -speed * 0.78, bob: Math.random() * Math.PI * 2, color: ['#fb7185', '#60a5fa', '#a78bfa', '#fbbf24'][Math.floor(Math.random() * 4)] });
+    } else {
+      hazards.push({ type: 'seagull', x: W + 70, y: 65 + Math.random() * (GROUND_Y * 0.45), r: 22, vx: -speed * 1.15, wing: 0, poopTimer: 0.7 + Math.random() * 1.1 });
+    }
+  }
+
+  function spawnDroneWarning() {
+    const y = 85 + Math.random() * (GROUND_Y - 200);
+    warningArrows.push({ y, kind: Math.random() < 0.55 ? 'plane' : 'drone', timer: 1.25 });
+    playWarnBeep();
+  }
+
+  function spawnTrampoline() {
+    trampolines.push({ x: W + 90, y: GROUND_Y - 8, w: 84, bounce: 0 });
+  }
+
+  const NPC_LINES = ['EW!', 'MY COFFEE!', 'WHOA!', 'GROSS!', 'NOT AGAIN!', 'OH NO!', 'MY HAIR!', 'DUDE!!'];
+  function spawnNPC(xPos = W + 60) {
+    npcs.push({
+      x: xPos,
+      y: GROUND_Y + 26 + Math.random() * 20,
+      kind: ['coffee', 'umbrella', 'dog'][Math.floor(Math.random() * 3)],
+      shirt: ['#ef4444', '#3b82f6', '#10b981', '#a855f7', '#f59e0b', '#ec4899'][Math.floor(Math.random() * 6)],
+      dir: Math.random() < 0.5 ? -1 : 1,
+      walkSpeed: 30 + Math.random() * 25,
+      step: Math.random() * Math.PI * 2,
+      panicked: false, panicTimer: 0, bubble: '',
+    });
+  }
+
+  // =========================================================================
+  // MAIN LOOP (with delta-time clamping)
+  // =========================================================================
+  let lastTs = 0;
+  function loop(ts) {
+    const dt = Math.min(0.04, Math.max(0.001, (ts - lastTs) / 1000 || 0.016));
+    lastTs = ts;
+    if (gameState === 'playing') {
+      update(dt);
+    } else if (gameState === 'menu') {
+      timeElapsed += dt;
+      scrollX += 80 * dt;
+      bgClouds.forEach(c => { c.x -= c.speed * dt; if (c.x < -120) c.x = W + 120; });
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  function update(dt) {
+    timeElapsed += dt;
+    const biome = BIOMES[currentBiomeIdx];
+
+    const baseSpeed = 290 + Math.min(260, dist * 0.22);
+    speed = baseSpeed + (player.turboTimer > 0 ? 290 : 0) + (player.chiliTimer > 0 ? 150 : 0);
+
+    scrollX += speed * dt;
+    dist += (speed * dt) / 14;
+    score += (speed * dt) * 0.03 * (player.turboTimer > 0 ? 2 : 1);
+
+    // Cycle through all 7 biomes every 200m
+    const autoBiome = (startingBiome + Math.floor(dist / 200)) % BIOMES.length;
+    if (autoBiome !== currentBiomeIdx) {
+      currentBiomeIdx = autoBiome;
+      addFloatingText(W / 2, H * 0.24, `${BIOMES[currentBiomeIdx].icon} ${BIOMES[currentBiomeIdx].name}!`, '#fde047', 28);
+      playChime();
+    }
+
+    if (combo > 1) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) combo = 1;
+    }
+
+    if (player.turboTimer > 0) player.turboTimer -= dt;
+    if (player.chiliTimer > 0) player.chiliTimer -= dt;
+    if (player.magnetTimer > 0) player.magnetTimer -= dt;
+    if (player.reliefTimer > 0) player.reliefTimer -= dt;
+    if (player.hurtTimer > 0) player.hurtTimer -= dt;
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+
+    // Physics
+    const gravity = player.turboTimer > 0 ? biome.gravity * 0.2 : biome.gravity;
+    player.vy += gravity * dt;
+
+    if (input.thrust && player.gas > 0) {
+      const lift = player.chiliTimer > 0 ? 2050 : 1780;
+      player.vy -= lift * dt;
+      if (player.turboTimer <= 0 && player.chiliTimer <= 0) player.gas = Math.max(0, player.gas - 12 * dt);
+      playFart(player.chiliTimer > 0 ? 1.25 : 1);
+      particles.push({
+        x: player.x - 26, y: player.y + 8 + (Math.random() * 8 - 4),
+        vx: -140 - Math.random() * 80, vy: 30 + Math.random() * 60,
+        r: 9 + Math.random() * 9,
+        color: player.chiliTimer > 0 ? '#ef4444' : '#a3e635',
+        life: 0.45, maxLife: 0.45, outline: true,
+      });
+    } else if (player.turboTimer <= 0) {
+      player.gas = Math.max(0, player.gas - 1.0 * dt);
+    }
+
+    if (player.turboTimer > 0) {
+      player.vy *= 0.92;
+      const rainbow = ['#ef4444', '#f97316', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+      particles.push({
+        x: player.x - 32, y: player.y + (Math.random() * 18 - 9),
+        vx: -260 - Math.random() * 120, vy: Math.random() * 60 - 30,
+        r: 12 + Math.random() * 10,
+        color: rainbow[Math.floor(Math.random() * rainbow.length)],
+        life: 0.4, maxLife: 0.4, outline: false,
+      });
+    }
+
+    // Diarrhea Split / Mega Splat Jet (uses Shit Meter!)
+    const shitColor = getActiveShitHex();
+    if (input.splat && player.shit > 1) {
+      if (player.shit > 35) player.wasSplattingBig = true;
+      player.vy -= 1080 * dt;
+      player.shit = Math.max(0, player.shit - 32 * dt);
+      playSplat();
+      for (let i = 0; i < 2; i++) {
+        const spread = (i === 0 ? -1 : 1) * (25 + Math.random() * 35);
+        splats.push({
+          x: player.x - 10 + (Math.random() * 8 - 4),
+          y: player.y + 18,
+          vx: spread - 40, vy: 420 + Math.random() * 160,
+          r: 6 + Math.random() * 5, color: shitColor, life: 1.1,
+        });
+      }
+      // Trigger "AH, REFRESHING!" when emptying a big blast
+      if (player.shit <= 1 && player.wasSplattingBig) {
+        player.wasSplattingBig = false;
+        player.reliefTimer = 2.0;
+        addFloatingText(player.x, player.y - 52, 'AH, REFRESHING! ✨', '#4ade80', 24);
+        spawnBurst(player.x, player.y, '#fef08a', 14);
+        playReliefChime();
+      }
+    }
+
+    // Facial Expression Selection
+    const nearFood = pickups.some(p => p.type !== 'coin' && Math.hypot(p.x - player.x, p.y - player.y) < 130);
+    if (player.hurtTimer > 0) player.face = 'dizzy';
+    else if (player.reliefTimer > 0) player.face = 'relief';
+    else if (input.splat && player.shit > 1) player.face = 'strain';
+    else if (player.turboTimer > 0 || player.chiliTimer > 0) player.face = 'turbo';
+    else if (nearFood) player.face = 'greedy';
+    else if (input.thrust) player.face = 'strain';
+    else player.face = 'happy';
+
+    player.vy = Math.max(-560, Math.min(620, player.vy));
+    player.y += player.vy * dt;
+
+    if (player.y < player.r + 12) { player.y = player.r + 12; if (player.vy < 0) player.vy *= -0.25; }
+    if (player.y + player.r >= GROUND_Y) {
+      player.y = GROUND_Y - player.r;
+      let bounced = false;
+      for (const tr of trampolines) {
+        if (Math.abs(player.x - (tr.x + tr.w / 2)) < tr.w * 0.62) {
+          player.vy = -780;
+          player.gas = Math.min(100, player.gas + 15);
+          tr.bounce = 1;
+          playBoing();
+          spawnBurst(player.x, GROUND_Y - 10, '#facc15', 10);
+          addFloatingText(player.x, GROUND_Y - 50, 'BOING!!', '#facc15', 22);
+          bounced = true;
+          break;
+        }
+      }
+      if (!bounced) {
+        if (player.gas <= 0.5) { triggerGameOver('Ran out of gas and belly-flopped!'); return; }
+        player.vy = -210;
+        screenShake = 5;
+      }
+    }
+    player.angle = Math.max(-0.45, Math.min(0.45, player.vy * 0.0012));
+
+    bgClouds.forEach(c => { c.x -= (c.speed + speed * 0.08) * dt; if (c.x < -120) c.x = W + 120; });
+
+    // Timers
+    pickupTimer -= dt; if (pickupTimer <= 0) { spawnPickup(); pickupTimer = 0.62 + Math.random() * 0.5; }
+    shopTimer -= dt; if (shopTimer <= 0) { spawnShop(); shopTimer = 14 + Math.random() * 7; }
+    hazardTimer -= dt; if (hazardTimer <= 0) { spawnHazard(); hazardTimer = Math.max(0.9, 1.85 - dist * 0.0005) + Math.random() * 0.6; }
+    droneTimer -= dt; if (droneTimer <= 0) { spawnDroneWarning(); droneTimer = Math.max(2.7, 5.2 - dist * 0.001) + Math.random() * 2.0; }
+    trampTimer -= dt; if (trampTimer <= 0) { spawnTrampoline(); trampTimer = 5.5 + Math.random() * 4.5; }
+    npcTimer -= dt; if (npcTimer <= 0) { spawnNPC(); npcTimer = 1.6 + Math.random() * 1.4; }
+
+    // Pickups + Magnet
+    for (let i = pickups.length - 1; i >= 0; i--) {
+      const p = pickups[i];
+      p.x -= speed * dt;
+      p.bob += dt * 4;
+      p.y = p.baseY + Math.sin(p.bob) * 8;
+      if (player.magnetTimer > 0 && ['burger', 'sandwich', 'taco', 'burrito', 'bean', 'coin'].includes(p.type)) {
+        const dx = player.x - p.x, dy = player.y - p.y, d = Math.hypot(dx, dy);
+        if (d < 340 && d > 1) { p.x += (dx / d) * 480 * dt; p.baseY += (dy / d) * 480 * dt; }
+      }
+      if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r + 6) {
+        collectPickup(p); pickups.splice(i, 1); continue;
+      }
+      if (p.x < -80) pickups.splice(i, 1);
+    }
+
+    // Floating Fast-Food Shops
+    for (let i = shops.length - 1; i >= 0; i--) {
+      const sh = shops[i];
+      sh.x -= speed * 0.72 * dt;
+      if (!sh.collected && player.x > sh.x - 20 && player.x < sh.x + sh.w + 20 && player.y > sh.y - 24 && player.y < sh.y + sh.h + 24) {
+        sh.collected = true;
+        player.gas = 100;
+        player.shit = 100;
+        player.turbo = Math.min(100, player.turbo + 50);
+        player.turboTimer = 2.2;
+        player.invulnTimer = Math.max(player.invulnTimer, 2.5);
+        runCoins += 25;
+        bumpCombo();
+        addScore(250, sh.x + sh.w / 2, sh.y - 16, `${sh.boostText} +25🪙`);
+        spawnBurst(sh.x + sh.w / 2, sh.y + sh.h / 2, sh.accent, 18);
+        playCashRegister();
+        speak(sh.name + ' boost!', 1.15, 1.1, false);
+      }
+      if (sh.x + sh.w < -60) shops.splice(i, 1);
+    }
+
+    // Warning Arrows -> Spawn Plane / Drone
+    for (let i = warningArrows.length - 1; i >= 0; i--) {
+      const w = warningArrows[i];
+      w.timer -= dt;
+      if (w.timer <= 0) {
+        hazards.push({ type: w.kind, x: W + 60, y: w.y, r: 24, vx: -(speed + 240) });
+        warningArrows.splice(i, 1);
+      }
+    }
+
+    // Hazards
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i];
+      h.x += h.vx * dt;
+      if (h.type === 'balloon') { h.bob += dt * 2.5; h.y += Math.sin(h.bob) * 28 * dt; }
+      else if (h.type === 'storm') {
+        h.boltTimer -= dt;
+        if (h.boltTimer <= 0) { h.boltActive = 0.22; h.boltTimer = 1.6 + Math.random() * 1.2; }
+        if (h.boltActive > 0) h.boltActive -= dt;
+      } else if (h.type === 'seagull') {
+        h.wing += dt * 11;
+        h.poopTimer -= dt;
+        if (h.poopTimer <= 0 && h.x < W - 40 && h.x > 60) {
+          hazards.push({ type: 'birdpoop', x: h.x, y: h.y + 14, r: 8, vx: -speed * 0.25, vy: 260 });
+          h.poopTimer = 1.2 + Math.random() * 1.0;
+        }
+      } else if (h.type === 'birdpoop') {
+        h.y += h.vy * dt;
+        if (h.y > GROUND_Y) { hazards.splice(i, 1); continue; }
+      }
+
+      if (Math.hypot(player.x - h.x, player.y - h.y) < player.r + h.r - 4) {
+        if (h.type === 'balloon' && player.y < h.y - 10 && player.vy > 0) {
+          player.vy = -520; playBoing();
+          addScore(50, h.x, h.y - 25, 'BOUNCE +50!');
+          spawnBurst(h.x, h.y - h.r, '#fff', 8);
+          hazards.splice(i, 1); continue;
+        }
+        if (player.turboTimer > 0 || player.chiliTimer > 0) {
+          spawnBurst(h.x, h.y, '#fb923c', 12);
+          addScore(60, h.x, h.y, 'SMASH!');
+          hazards.splice(i, 1); continue;
+        }
+        if (player.invulnTimer <= 0) {
+          if (player.shield) {
+            player.shield = false; player.invulnTimer = 1.2; screenShake = 9;
+            spawnBurst(player.x, player.y, '#38bdf8', 16);
+            addFloatingText(player.x, player.y - 40, 'SHIELD SAVED!', '#38bdf8', 22);
+            playChime(); hazards.splice(i, 1); continue;
+          } else {
+            player.gas = Math.max(0, player.gas - 28);
+            player.invulnTimer = 1.1; player.hurtTimer = 0.7; screenShake = 11;
+            combo = 1; comboTimer = 0; playThunder();
+            spawnBurst(player.x, player.y, '#f87171', 12);
+            addFloatingText(player.x, player.y - 40, 'OUCH! -GAS', '#f87171', 20);
+            hazards.splice(i, 1);
+            if (player.gas <= 0) { triggerGameOver('Zapped out of the sky!'); return; }
+            continue;
+          }
+        }
+      }
+      if (h.x < -120) hazards.splice(i, 1);
+    }
+
+    for (let i = trampolines.length - 1; i >= 0; i--) {
+      const tr = trampolines[i]; tr.x -= speed * dt;
+      if (tr.bounce > 0) tr.bounce = Math.max(0, tr.bounce - dt * 4);
+      if (tr.x < -120) trampolines.splice(i, 1);
+    }
+
+    for (let i = splats.length - 1; i >= 0; i--) {
+      const s = splats[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      let hitNPC = false;
+      for (const npc of npcs) {
+        if (!npc.panicked && Math.abs(s.x - npc.x) < 34 && Math.abs(s.y - (npc.y - 16)) < 38) {
+          prankNPC(npc); hitNPC = true; break;
+        }
+      }
+      if (hitNPC || s.y >= GROUND_Y + 40 || s.life <= 0) {
+        if (s.y >= GROUND_Y + 10) spawnBurst(s.x, GROUND_Y + 12, s.color, 3, 0.5);
+        splats.splice(i, 1);
+      }
+    }
+
+    for (let i = npcs.length - 1; i >= 0; i--) {
+      const npc = npcs[i];
+      const move = npc.panicked ? npc.walkSpeed * 3.8 * npc.dir : npc.walkSpeed * npc.dir;
+      npc.x += (-speed + move) * dt;
+      npc.step += dt * (npc.panicked ? 18 : 6);
+      if (npc.panicked) npc.panicTimer -= dt;
+      if (npc.x < -120) npcs.splice(i, 1);
+    }
+
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i]; sw.r += 760 * dt; sw.life -= dt * 1.4;
+      hazards = hazards.filter(h => {
+        if (Math.hypot(h.x - sw.x, h.y - sw.y) < sw.r) {
+          spawnBurst(h.x, h.y, '#4ade80', 10);
+          addScore(45, h.x, h.y, 'BURP KO!'); return false;
+        }
+        return true;
+      });
+      if (sw.life <= 0) shockwaves.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i]; ft.y += ft.vy * dt; ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    // HUD Update
+    hudScore.textContent = Math.floor(score).toLocaleString();
+    hudCoins.textContent = runCoins;
+    hudDist.textContent = Math.floor(dist) + 'm';
+    hudPranks.textContent = pranks;
+    hudBiome.textContent = `${biome.icon} ${biome.name}`;
+    hudGasPct.textContent = Math.round(player.gas) + '%';
+    hudGasBar.style.width = `${Math.max(0, Math.min(100, player.gas))}%`;
+    hudShitPct.textContent = Math.round(player.shit) + '%';
+    hudShitBar.style.width = `${Math.max(0, Math.min(100, player.shit))}%`;
+    hudTurboPct.textContent = Math.round(player.turbo) + '%';
+    hudTurboBar.style.width = `${Math.max(0, Math.min(100, player.turbo))}%`;
+
+    if (combo > 1) {
+      comboWrap.classList.remove('hidden'); comboWrap.classList.add('flex');
+      hudCombo.textContent = combo;
+      hudComboBar.style.width = `${(comboTimer / COMBO_DURATION) * 100}%`;
+    } else {
+      comboWrap.classList.add('hidden'); comboWrap.classList.remove('flex');
+    }
+
+    let badges = '';
+    if (player.turboTimer > 0) badges += `<span class="doodle-pill bg-pink-400 text-white px-2 py-0.5 text-xs font-bold">🚀 ${player.turboTimer.toFixed(1)}s</span>`;
+    if (player.chiliTimer > 0) badges += `<span class="doodle-pill bg-red-500 text-white px-2 py-0.5 text-xs font-bold">🌶️ ${player.chiliTimer.toFixed(1)}s</span>`;
+    if (player.magnetTimer > 0) badges += `<span class="doodle-pill bg-sky-400 text-white px-2 py-0.5 text-xs font-bold">🧲 ${player.magnetTimer.toFixed(1)}s</span>`;
+    if (player.shield) badges += `<span class="doodle-pill bg-cyan-300 text-zinc-900 px-2 py-0.5 text-xs font-bold">🫧 SHIELD</span>`;
+    powerupBadges.innerHTML = badges;
+  }
+
+  function prankNPC(npc) {
+    npc.panicked = true; npc.panicTimer = 3.0;
+    npc.bubble = NPC_LINES[Math.floor(Math.random() * NPC_LINES.length)];
+    pranks++; runCoins += 5; bumpCombo();
+    addScore(80, npc.x, npc.y - 55, `PRANK! +${80 * combo}`);
+    playPanic();
+    speak(npc.bubble, 1.35, 1.2, false);
+    spawnBurst(npc.x, npc.y - 16, getActiveShitHex(), 9);
+  }
+
+  function collectPickup(p) {
+    bumpCombo();
+    if (p.type === 'coin') {
+      runCoins += 3;
+      addScore(25, p.x, p.y, '+3 🪙');
+      spawnBurst(p.x, p.y, '#facc15', 5);
+      playCoin();
+    } else if (p.type === 'burger' || p.type === 'sandwich') {
+      player.gas = Math.min(100, player.gas + (p.type === 'burger' ? 22 : 18));
+      player.shit = Math.min(100, player.shit + 24);
+      player.turbo = Math.min(100, player.turbo + 9);
+      addScore(50, p.x, p.y);
+      spawnBurst(p.x, p.y, '#a3e635', 7);
+      playEat(false);
+    } else if (p.type === 'taco' || p.type === 'burrito') {
+      player.gas = Math.min(100, player.gas + 32);
+      player.shit = Math.min(100, player.shit + 35);
+      player.turbo = Math.min(100, player.turbo + 16);
+      player.chiliTimer = Math.max(player.chiliTimer, 1.8);
+      addScore(90, p.x, p.y);
+      spawnBurst(p.x, p.y, '#fb923c', 11);
+      playEat(true);
+    } else if (p.type === 'bean') {
+      player.turbo = Math.min(100, player.turbo + 35);
+      player.gas = Math.min(100, player.gas + 20);
+      player.shit = Math.min(100, player.shit + 20);
+      runCoins += 10;
+      addScore(200, p.x, p.y, 'GOLDEN BEAN! +10🪙');
+      spawnBurst(p.x, p.y, '#facc15', 14);
+      playChime();
+    } else if (p.type === 'chili') {
+      player.chiliTimer = 5.0; player.invulnTimer = Math.max(player.invulnTimer, 5.2);
+      player.gas = 100; player.shit = 100;
+      addScore(150, p.x, p.y, 'MEGA CHILI!!');
+      spawnBurst(p.x, p.y, '#ef4444', 16);
+      playEat(true);
+    } else if (p.type === 'shield') {
+      player.shield = true;
+      addScore(75, p.x, p.y, 'BUBBLE SHIELD!');
+      spawnBurst(player.x, player.y, '#38bdf8', 12);
+      playChime();
+    } else if (p.type === 'magnet') {
+      player.magnetTimer = 7.5;
+      addScore(75, p.x, p.y, 'FOOD MAGNET!');
+      spawnBurst(p.x, p.y, '#c084fc', 12);
+      playChime();
+    } else if (p.type === 'soda') {
+      player.gas = Math.min(100, player.gas + 25);
+      shockwaves.push({ x: player.x, y: player.y, r: 20, life: 1.0 });
+      screenShake = 9;
+      addScore(120, p.x, p.y, 'BURP SHOCKWAVE!');
+      playBurpShockwave();
+    }
+  }
+
+  // =========================================================================
+  // DRAWING
+  // =========================================================================
+  function draw() {
+    ctx.save();
+    if (screenShake > 0) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+
+    const biome = BIOMES[currentBiomeIdx];
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, biome.skyTop); sky.addColorStop(1, biome.skyBot);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, GROUND_Y);
+
+    ctx.strokeStyle = currentBiomeIdx === 5 || currentBiomeIdx === 4 ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.05)';
+    ctx.lineWidth = 1;
+    for (let y = 32; y < GROUND_Y; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    if (currentBiomeIdx === 5) {
+      stars.forEach(st => {
+        ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.6 * Math.abs(Math.sin(timeElapsed * 2 + st.tw))})`;
+        ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
+      });
+    } else {
+      bgClouds.forEach(c => {
+        ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.s, c.s);
+        ctx.fillStyle = currentBiomeIdx === 6 ? 'rgba(127,29,29,0.55)' : 'rgba(255,255,255,0.85)';
+        ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.arc(24, -8, 26, 0, Math.PI * 2); ctx.arc(52, 0, 20, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke(); ctx.restore();
+      });
+    }
+
+    drawBiomeScenery();
+
+    // Ground
+    ctx.fillStyle = biome.groundTop; ctx.fillRect(0, GROUND_Y, W, 16);
+    ctx.fillStyle = biome.groundMain; ctx.fillRect(0, GROUND_Y + 16, W, GROUND_H);
+    ctx.strokeStyle = '#18181b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y); ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    for (let x = -(scrollX % 90); x < W; x += 90) ctx.fillRect(x, GROUND_Y + GROUND_H * 0.62, 46, 7);
+
+    trampolines.forEach(tr => drawTrampoline(tr));
+    npcs.forEach(npc => drawNPC(npc));
+    shops.forEach(sh => drawShop(sh));
+
+    shockwaves.forEach(sw => {
+      ctx.save(); ctx.strokeStyle = `rgba(74,222,128,${sw.life})`; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    });
+
+    pickups.forEach(p => drawPickup(p));
+    hazards.forEach(h => drawHazard(h));
+
+    warningArrows.forEach(w => {
+      if (Math.floor(timeElapsed * 14) % 2 === 0) {
+        ctx.save(); ctx.translate(W - 42, w.y);
+        ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(24, 0); ctx.lineTo(0, 18); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 18px Fredoka'; ctx.textAlign = 'center'; ctx.fillText('!', 6, 6);
+        ctx.restore();
+      }
+    });
+
+    splats.forEach(s => {
+      ctx.fillStyle = s.color; ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+
+    particles.forEach(pt => {
+      ctx.save(); ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+      if (pt.outline) { ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2; ctx.stroke(); }
+      ctx.restore();
+    });
+
+    if (gameState !== 'gameover') drawPlayer();
+
+    floatingTexts.forEach(ft => {
+      ctx.save(); ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = `bold ${ft.size}px Fredoka`; ctx.textAlign = 'center';
+      ctx.strokeStyle = '#18181b'; ctx.lineWidth = 4; ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  function drawBiomeScenery() {
+    ctx.save(); ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2.5;
+    if (currentBiomeIdx === 0 || currentBiomeIdx === 2) {
+      const step = 220, off = -((scrollX * 0.35) % step);
+      for (let x = off; x < W + step; x += step) {
+        ctx.fillStyle = currentBiomeIdx === 2 ? '#fef08a' : '#fef3c7';
+        ctx.fillRect(x, GROUND_Y - 70, 90, 70); ctx.strokeRect(x, GROUND_Y - 70, 90, 70);
+        ctx.fillStyle = currentBiomeIdx === 2 ? '#f97316' : '#ef4444';
+        ctx.beginPath(); ctx.moveTo(x - 10, GROUND_Y - 70); ctx.lineTo(x + 45, GROUND_Y - 115); ctx.lineTo(x + 100, GROUND_Y - 70); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+    } else if (currentBiomeIdx === 1 || currentBiomeIdx === 4) {
+      const step = 120, off = -((scrollX * 0.32) % step);
+      for (let x = off; x < W + step; x += step) {
+        const h = 95 + ((Math.abs(Math.floor((x + scrollX * 0.32) / step)) * 47) % 95);
+        ctx.fillStyle = currentBiomeIdx === 4 ? '#1e1b4b' : '#64748b';
+        ctx.fillRect(x, GROUND_Y - h, 78, h); ctx.strokeRect(x, GROUND_Y - h, 78, h);
+        ctx.fillStyle = currentBiomeIdx === 4 ? '#f472b6' : '#fde047';
+        for (let wy = GROUND_Y - h + 14; wy < GROUND_Y - 18; wy += 22) {
+          ctx.fillRect(x + 14, wy, 14, 12); ctx.fillRect(x + 48, wy, 14, 12);
+        }
+      }
+    } else if (currentBiomeIdx === 3) {
+      const step = 200, off = -((scrollX * 0.3) % step);
+      for (let x = off; x < W + step; x += step) {
+        ctx.font = '56px sans-serif'; ctx.fillText('🌴', x, GROUND_Y - 6);
+      }
+    } else if (currentBiomeIdx === 6) {
+      const step = 190, off = -((scrollX * 0.35) % step);
+      for (let x = off; x < W + step; x += step) {
+        ctx.fillStyle = '#44403c';
+        ctx.beginPath(); ctx.moveTo(x, GROUND_Y); ctx.lineTo(x + 85, GROUND_Y - 135); ctx.lineTo(x + 170, GROUND_Y); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(x + 85, GROUND_Y - 135, 16, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawShop(sh) {
+    if (sh.collected) return;
+    ctx.save();
+    ctx.translate(sh.x, sh.y);
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 3.5;
+    // Floating balloon sign strings
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(16, -18); ctx.moveTo(sh.w - 16, 0); ctx.lineTo(sh.w - 16, -18); ctx.stroke();
+    // Main shop banner
+    ctx.fillStyle = sh.color;
+    ctx.beginPath(); ctx.roundRect(0, 0, sh.w, sh.h, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = sh.accent;
+    ctx.beginPath(); ctx.roundRect(6, 6, sh.w - 12, sh.h - 12, 9); ctx.fill();
+    ctx.fillStyle = '#18181b';
+    ctx.font = 'bold 16px Fredoka';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${sh.icon} ${sh.name}`, sh.w / 2, 30);
+    ctx.font = 'bold 11px Fredoka';
+    ctx.fillStyle = '#15803d';
+    ctx.fillText('BOOST + 25🪙', sh.w / 2, 48);
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+    const skin = saveData.selectedSkin;
+    const isFlash = player.invulnTimer > 0 && Math.floor(timeElapsed * 16) % 2 === 0 && player.turboTimer <= 0 && player.chiliTimer <= 0;
+    if (isFlash) ctx.globalAlpha = 0.55;
+
+    // Relief sparkle aura
+    if (player.reliefTimer > 0) {
+      ctx.fillStyle = 'rgba(74,222,128,0.28)';
+      ctx.beginPath(); ctx.arc(0, 0, 48 + Math.sin(timeElapsed * 14) * 5, 0, Math.PI * 2); ctx.fill();
+    }
+    if (player.chiliTimer > 0) {
+      ctx.fillStyle = 'rgba(239,68,68,0.35)';
+      ctx.beginPath(); ctx.arc(0, 0, 44 + Math.sin(timeElapsed * 20) * 5, 0, Math.PI * 2); ctx.fill();
+    }
+    if (skin === 'hero') {
+      ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(-48, 2 + Math.sin(timeElapsed * 18) * 7); ctx.lineTo(-42, 22); ctx.lineTo(-6, 12); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3.5;
+    ctx.fillStyle = skin === 'golden' ? '#facc15' : skin === 'space' ? '#e2e8f0' : '#2563eb';
+    ctx.beginPath(); ctx.roundRect(-22, 12, 14, 18, 6); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-2, 14, 14, 16, 6); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = skin === 'golden' ? '#facc15' : skin === 'space' ? '#f8fafc' : skin === 'hero' ? '#2563eb' : '#ffffff';
+    ctx.beginPath(); ctx.ellipse(-2, 2, 28, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = skin === 'golden' ? '#fde047' : '#fed7aa';
+    ctx.beginPath(); ctx.arc(20, -10, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    if (skin === 'space') {
+      ctx.fillStyle = 'rgba(56,189,248,0.45)';
+      ctx.beginPath(); ctx.arc(22, -10, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    if (skin === 'hero') { ctx.fillStyle = '#dc2626'; ctx.fillRect(12, -18, 22, 8); }
+
+    // Dynamic Facial Expressions
+    ctx.fillStyle = '#18181b';
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 2.4;
+    if (player.face === 'dizzy') {
+      ctx.font = 'bold 11px Fredoka';
+      ctx.fillText('X', 14, -10); ctx.fillText('X', 23, -10);
+      ctx.beginPath(); ctx.arc(22, -2, 4, 0, Math.PI * 2); ctx.stroke();
+    } else if (player.face === 'relief') {
+      ctx.beginPath(); ctx.arc(17, -12, 3, Math.PI, 0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(26, -12, 3, Math.PI, 0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(22, -6, 6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(25, -14, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(17, -14, 2.2, 0, Math.PI * 2); ctx.fill();
+      if (player.face === 'strain') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(17, -6, 12, 6); ctx.strokeRect(17, -6, 12, 6);
+      } else if (player.face === 'greedy') {
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath(); ctx.arc(24, -1, 4.5, 0, Math.PI); ctx.fill(); ctx.stroke();
+      } else if (player.face === 'turbo') {
+        ctx.beginPath(); ctx.arc(23, -3, 5, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(23, -7, 5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+    }
+
+    if (player.shield) {
+      ctx.strokeStyle = '#38bdf8'; ctx.fillStyle = 'rgba(56,189,248,0.18)'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(2, -2, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPickup(p) {
+    ctx.save(); ctx.translate(p.x, p.y);
+    ctx.font = '32px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const map = { burger: '🍔', sandwich: '🥪', coin: '🪙', taco: '🌮', burrito: '🌯', bean: '🫘', chili: '🌶️', shield: '🫧', magnet: '🧲', soda: '🥤' };
+    if (p.type === 'bean') { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillText(map[p.type] || '🍔', 0, 2);
+    ctx.restore();
+  }
+
+  function drawHazard(h) {
+    ctx.save(); ctx.translate(h.x, h.y); ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3;
+    if (h.type === 'storm') {
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.arc(-16, 4, 22, 0, Math.PI * 2); ctx.arc(6, -10, 26, 0, Math.PI * 2); ctx.arc(28, 4, 20, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      if (h.boltActive > 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(-10, 38); ctx.lineTo(4, 38); ctx.lineTo(-6, 66);
+        ctx.lineTo(18, 32); ctx.lineTo(4, 32); ctx.lineTo(14, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    } else if (h.type === 'balloon') {
+      ctx.fillStyle = h.color; ctx.beginPath(); ctx.arc(0, -6, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#92400e'; ctx.fillRect(-10, 26, 20, 14); ctx.strokeRect(-10, 26, 20, 14);
+    } else if (h.type === 'seagull') {
+      ctx.font = '32px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🕊️', 0, 0);
+    } else if (h.type === 'birdpoop') {
+      ctx.fillStyle = '#fefce8'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (h.type === 'plane') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(26, -16); ctx.lineTo(16, 0); ctx.lineTo(26, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (h.type === 'drone') {
+      ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛸', 0, 0);
+    }
+    ctx.restore();
+  }
+
+  function drawTrampoline(tr) {
+    ctx.save();
+    const sq = tr.bounce * 10;
+    ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3;
+    ctx.fillRect(tr.x, tr.y + sq, tr.w, 12); ctx.strokeRect(tr.x, tr.y + sq, tr.w, 12);
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(tr.x + 8, tr.y + 12 + sq, 6, 16); ctx.fillRect(tr.x + tr.w - 14, tr.y + 12 + sq, 6, 16);
+    ctx.restore();
+  }
+
+  function drawNPC(npc) {
+    ctx.save(); ctx.translate(npc.x, npc.y); ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2.5;
+    const legSwing = Math.sin(npc.step) * 8;
+    ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-3 + legSwing, 16); ctx.moveTo(3, 0); ctx.lineTo(3 - legSwing, 16); ctx.stroke();
+    ctx.fillStyle = npc.shirt; ctx.beginPath(); ctx.roundRect(-9, -22, 18, 22, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(0, -32, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // NPC Facial Expressions
+    ctx.fillStyle = '#18181b';
+    if (npc.panicked) {
+      ctx.beginPath(); ctx.arc(-3, -34, 2.2, 0, Math.PI * 2); ctx.arc(3, -34, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -28, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-8, -16); ctx.lineTo(-18, -32); ctx.moveTo(8, -16); ctx.lineTo(18, -32); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(-42, -74, 84, 26, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#dc2626'; ctx.font = 'bold 12px Fredoka'; ctx.textAlign = 'center'; ctx.fillText(npc.bubble, 0, -57);
+    } else {
+      ctx.beginPath(); ctx.arc(-3, -34, 1.5, 0, Math.PI * 2); ctx.arc(3, -34, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -30, 3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      if (npc.kind === 'coffee') { ctx.font = '14px sans-serif'; ctx.fillText('☕', 10, -14); }
+      else if (npc.kind === 'umbrella') { ctx.font = '20px sans-serif'; ctx.fillText('☂️', 0, -48); }
+      else if (npc.kind === 'dog') { ctx.font = '18px sans-serif'; ctx.fillText('🐕', 20 * npc.dir, 14); }
+    }
+    ctx.restore();
+  }
+})();
+</script>
+</body>
+</html>
