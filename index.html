@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Let Me Shit — Doodle Fart Flyer</title>
+  <title>Let Me Shit — Doodle Fart Flyer Co-Op v3</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#fbbf24" />
   <style>
     * {
       box-sizing: border-box;
@@ -72,6 +74,13 @@
     .animate-wobble {
       animation: wobble 2.6s ease-in-out infinite;
     }
+    @keyframes feverGlow {
+      0%, 100% { box-shadow: 0 0 14px #facc15, 2px 3px 0 #18181b; }
+      50% { box-shadow: 0 0 28px #f97316, 2px 3px 0 #18181b; }
+    }
+    .fever-glow {
+      animation: feverGlow 0.6s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="relative w-screen h-screen overflow-hidden select-none">
@@ -79,78 +88,103 @@
   <!-- Main Game Canvas -->
   <canvas id="gameCanvas"></canvas>
 
+  <!-- Non-blocking Disconnect / Status Banner -->
+  <div id="toastBanner" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden doodle-pill bg-rose-500 text-white px-4 py-1.5 text-xs sm:text-sm font-bold text-center">
+    Disconnected from Host. Returning to menu...
+  </div>
+
   <!-- HUD Overlay (Visible during gameplay) -->
   <div id="hud" class="pointer-events-none fixed inset-0 z-10 hidden flex-col justify-between p-2 sm:p-3">
     <!-- Top HUD Row -->
     <div class="flex flex-wrap items-start justify-between gap-2 w-full">
-      <!-- Left: Player Name, Score, Distance, Coins, Pranks, Biome, Combo -->
-      <div class="flex flex-col gap-1.5">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <div class="doodle-pill bg-white px-2.5 py-1 flex items-center gap-1">
-            <span class="text-xs">🧑</span>
-            <span id="hudName" class="text-xs sm:text-sm font-bold text-zinc-900 max-w-[90px] truncate">Player</span>
+      <!-- Left: Mode, Name, Score, Distance, Coins, Pranks, Biome, Event, Combo, Missions -->
+      <div class="flex flex-col gap-1.5 max-w-[60%] sm:max-w-none">
+        <div class="flex flex-wrap items-center gap-1">
+          <div id="hudModeBadge" class="doodle-pill bg-indigo-300 px-2 py-0.5 text-[11px] font-bold text-zinc-900">
+            🎮 SOLO
           </div>
-          <div class="doodle-pill bg-amber-300 px-3 py-1 flex items-center gap-1.5">
-            <span class="text-xs font-bold text-zinc-900">SCORE</span>
-            <span id="hudScore" class="text-sm sm:text-lg font-bold text-white text-stroke-sm">0</span>
+          <div class="doodle-pill bg-white px-2 py-0.5 flex items-center gap-1">
+            <span class="text-[11px]">🧑</span>
+            <span id="hudName" class="text-[11px] sm:text-xs font-bold text-zinc-900 max-w-[80px] truncate">Player</span>
           </div>
-          <div class="doodle-pill bg-yellow-300 px-2.5 py-1 flex items-center gap-1">
-            <span class="text-xs">🪙</span>
-            <span id="hudCoins" class="text-xs sm:text-sm font-bold text-zinc-900">0</span>
+          <div class="doodle-pill bg-amber-300 px-2.5 py-0.5 flex items-center gap-1">
+            <span class="text-[10px] font-bold text-zinc-900">SCORE</span>
+            <span id="hudScore" class="text-xs sm:text-base font-bold text-white text-stroke-sm">0</span>
           </div>
-          <div class="doodle-pill bg-lime-300 px-2.5 py-1 flex items-center gap-1">
-            <span class="text-xs">💩</span>
-            <span id="hudPranks" class="text-xs sm:text-sm font-bold text-zinc-900">0</span>
+          <div class="doodle-pill bg-yellow-300 px-2 py-0.5 flex items-center gap-1">
+            <span class="text-[11px]">🪙</span>
+            <span id="hudCoins" class="text-[11px] sm:text-xs font-bold text-zinc-900">0</span>
           </div>
-          <div class="doodle-pill bg-white/95 px-2.5 py-1 flex items-center gap-1">
-            <span id="hudDist" class="text-xs sm:text-sm font-bold text-zinc-900">0m</span>
+          <div class="doodle-pill bg-lime-300 px-2 py-0.5 flex items-center gap-1">
+            <span class="text-[11px]">💩</span>
+            <span id="hudPranks" class="text-[11px] sm:text-xs font-bold text-zinc-900">0</span>
           </div>
-          <div id="hudBiome" class="doodle-pill bg-sky-300 px-2.5 py-1 text-xs sm:text-sm font-bold text-zinc-900">
+          <div class="doodle-pill bg-white/95 px-2 py-0.5 flex items-center gap-1">
+            <span id="hudDist" class="text-[11px] sm:text-xs font-bold text-zinc-900">0m</span>
+          </div>
+          <div id="hudBiome" class="doodle-pill bg-sky-300 px-2 py-0.5 text-[11px] sm:text-xs font-bold text-zinc-900">
             🏡 Suburbs
+          </div>
+          <div id="hudEvent" class="hidden doodle-pill bg-rose-400 px-2 py-0.5 text-[11px] font-bold text-white text-stroke-sm">
+            🌮 TACO RAIN!
+          </div>
+          <div id="hudFever" class="hidden doodle-pill fever-glow bg-gradient-to-r from-yellow-300 via-orange-400 to-rose-400 px-2.5 py-0.5 text-[11px] font-bold text-zinc-900">
+            🔥 MEGA FEVER! 2x 🪙
           </div>
         </div>
 
         <!-- Combo Bar -->
         <div id="comboWrap" class="hidden items-center gap-2">
-          <div class="doodle-pill bg-fuchsia-400 px-2.5 py-0.5 text-xs sm:text-sm font-bold text-white text-stroke-sm">
+          <div class="doodle-pill bg-fuchsia-400 px-2.5 py-0.5 text-[11px] sm:text-xs font-bold text-white text-stroke-sm">
             COMBO x<span id="hudCombo">1</span>
           </div>
-          <div class="w-24 sm:w-32 h-3 bg-zinc-900 rounded-full p-0.5">
+          <div class="w-20 sm:w-28 h-2.5 bg-zinc-900 rounded-full p-0.5">
             <div id="hudComboBar" class="h-full bg-yellow-300 rounded-full transition-all duration-75" style="width: 100%"></div>
           </div>
         </div>
 
         <!-- Active Powerups -->
         <div id="powerupBadges" class="flex flex-wrap gap-1 mt-0.5"></div>
+
+        <!-- Compact Run Missions -->
+        <div id="hudMissions" class="hidden md:flex flex-col gap-0.5 bg-white/90 doodle-box px-2.5 py-1.5 rounded-xl max-w-[260px]"></div>
       </div>
 
-      <!-- Center: Gas Meter, Shit Meter & Turbo Meter -->
-      <div class="flex flex-col gap-1 w-56 sm:w-80">
-        <div class="grid grid-cols-2 gap-1.5">
-          <!-- Gas Meter -->
+      <!-- Center: Boss HP Bar + Gas/Shit/Turbo Meters -->
+      <div class="flex flex-col gap-1 w-48 sm:w-72 md:w-80">
+        <!-- Boss HP Bar (shown during boss fights) -->
+        <div id="bossHud" class="hidden bg-rose-950/90 doodle-pill px-2.5 py-1 border-rose-400">
+          <div class="flex justify-between items-center text-[10px] font-bold text-yellow-200 px-1">
+            <span id="bossName">👑 MEGA PIGEON KING</span>
+            <span id="bossHpText">100/100</span>
+          </div>
+          <div class="w-full h-3 bg-zinc-900 rounded-full overflow-hidden p-0.5">
+            <div id="bossHpBar" class="h-full rounded-full bg-gradient-to-r from-rose-500 via-orange-400 to-yellow-300 transition-all duration-100" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1">
           <div class="bg-white/92 doodle-pill px-2 py-0.5">
-            <div class="flex justify-between items-center text-[10px] font-bold text-zinc-900 px-1">
+            <div class="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-zinc-900 px-0.5">
               <span>💨 GAS</span>
               <span id="hudGasPct">100%</span>
             </div>
-            <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden p-0.5">
+            <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden p-0.5">
               <div id="hudGasBar" class="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-500 transition-all duration-75" style="width: 100%"></div>
             </div>
           </div>
-          <!-- Shit Meter -->
           <div class="bg-white/92 doodle-pill px-2 py-0.5">
-            <div class="flex justify-between items-center text-[10px] font-bold text-zinc-900 px-1">
-              <span>💩 SHIT</span>
+            <div class="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-zinc-900 px-0.5">
+              <span>💩 SHIT <span id="hudHeavyTag" class="text-amber-700"></span></span>
               <span id="hudShitPct">50%</span>
             </div>
-            <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden p-0.5">
+            <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden p-0.5">
               <div id="hudShitBar" class="h-full rounded-full bg-gradient-to-r from-amber-600 to-yellow-700 transition-all duration-75" style="width: 50%"></div>
             </div>
           </div>
         </div>
-        <!-- Turbo Meter -->
         <div class="bg-white/92 doodle-pill px-2 py-0.5">
-          <div class="flex justify-between items-center text-[10px] font-bold text-zinc-900 px-1">
+          <div class="flex justify-between items-center text-[9px] sm:text-[10px] font-bold text-zinc-900 px-0.5">
             <span>🔥 TURBO [SHIFT / E]</span>
             <span id="hudTurboPct">0%</span>
           </div>
@@ -158,54 +192,66 @@
             <div id="hudTurboBar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 transition-all duration-75" style="width: 0%"></div>
           </div>
         </div>
+        <div id="coopDownBanner" class="hidden doodle-pill bg-rose-500 text-white text-center text-[10px] sm:text-[11px] font-bold px-2 py-0.5 animate-pulse">
+          👻 TEAMMATE DOWN! Hit Drive-Thru or Boss!
+        </div>
       </div>
 
       <!-- Right: Best Score, Mute, Pause -->
-      <div class="pointer-events-auto flex items-center gap-1.5">
-        <div class="hidden lg:flex doodle-pill bg-purple-200 px-2.5 py-1 text-xs font-bold text-zinc-900 items-center gap-1">
+      <div class="pointer-events-auto flex items-center gap-1">
+        <div class="hidden xl:flex doodle-pill bg-purple-200 px-2.5 py-1 text-xs font-bold text-zinc-900 items-center gap-1">
           <span>🏆</span>
           <span id="hudBest">0</span>
         </div>
-        <button id="muteBtn" class="doodle-btn bg-white px-2.5 py-1.5 text-base" title="Toggle Sound">🔊</button>
-        <button id="pauseBtn" class="doodle-btn bg-amber-300 px-3 py-1.5 text-sm font-bold text-zinc-900" title="Pause (P / Esc)">⏸</button>
+        <button id="muteBtn" class="doodle-btn bg-white px-2.5 py-1.5 text-sm sm:text-base" title="Toggle Sound">🔊</button>
+        <button id="pauseBtn" class="doodle-btn bg-amber-300 px-2.5 sm:px-3 py-1.5 text-sm font-bold text-zinc-900" title="Pause / Menu">⏸</button>
       </div>
     </div>
 
     <!-- Bottom On-Screen Action Buttons -->
     <div class="flex items-end justify-between w-full px-1 pb-1 sm:px-3 sm:pb-2">
-      <!-- Left: Splat Jet Button -->
-      <button id="btnSplat" class="pointer-events-auto doodle-btn bg-amber-700 hover:bg-amber-600 text-white px-4 py-3 sm:px-5 sm:py-3.5 flex items-center gap-2 opacity-95">
-        <span class="text-xl sm:text-2xl">💦</span>
+      <button id="btnSplat" class="pointer-events-auto doodle-btn bg-amber-700 hover:bg-amber-600 text-white px-3.5 py-2.5 sm:px-5 sm:py-3.5 flex items-center gap-2 opacity-95">
+        <span class="text-lg sm:text-2xl">💦</span>
         <div class="text-left leading-tight">
           <div class="text-xs sm:text-sm font-bold text-stroke-sm">SPLAT JET</div>
-          <div class="text-[10px] text-amber-200 font-semibold">[Q / S / ↓]</div>
+          <div class="text-[9px] sm:text-[10px] text-amber-200 font-semibold">[Q / S / ↓]</div>
         </div>
       </button>
 
-      <!-- Right: Turbo Fart Burst Button -->
-      <button id="btnTurbo" class="pointer-events-auto doodle-btn bg-gradient-to-r from-orange-500 to-pink-500 text-white px-4 py-3 sm:px-5 sm:py-3.5 flex items-center gap-2 opacity-95">
-        <span class="text-xl sm:text-2xl">🚀</span>
+      <button id="btnFly" class="pointer-events-auto doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 px-4 py-2.5 flex items-center gap-1.5 opacity-95 sm:hidden">
+        <span class="text-lg">💨</span>
+        <div class="text-left leading-tight">
+          <div class="text-xs font-bold">FLY UP</div>
+          <div class="text-[9px] text-zinc-800 font-semibold">HOLD</div>
+        </div>
+      </button>
+
+      <button id="btnTurbo" class="pointer-events-auto doodle-btn bg-gradient-to-r from-orange-500 to-pink-500 text-white px-3.5 py-2.5 sm:px-5 sm:py-3.5 flex items-center gap-2 opacity-95">
+        <span class="text-lg sm:text-2xl">🚀</span>
         <div class="text-left leading-tight">
           <div class="text-xs sm:text-sm font-bold text-stroke-sm">TURBO FART</div>
-          <div class="text-[10px] text-yellow-200 font-semibold">[SHIFT / E]</div>
+          <div class="text-[9px] sm:text-[10px] text-yellow-200 font-semibold">[SHIFT / E]</div>
         </div>
       </button>
     </div>
   </div>
 
   <!-- START SCREEN -->
-  <div id="startScreen" class="fixed inset-0 z-20 flex items-center justify-center p-3 sm:p-5 bg-black/25 backdrop-blur-[2px]">
+  <div id="startScreen" class="fixed inset-0 z-20 flex items-center justify-center p-2.5 sm:p-5 bg-black/25 backdrop-blur-[2px]">
     <div class="doodle-box bg-[#fffdf5] w-full max-w-3xl p-4 sm:p-6 flex flex-col items-center text-center max-h-[96vh] overflow-y-auto">
       <div class="flex flex-wrap items-center justify-center gap-2 mb-1.5">
         <div class="doodle-pill bg-lime-300 px-3 py-0.5 text-xs font-bold text-zinc-900">
-          💨 MEGA GAS & SHIT BLASTER
+          🤝 ONLINE 2P CO-OP v3
         </div>
         <div class="doodle-pill bg-yellow-300 px-3 py-0.5 text-xs font-bold text-zinc-900">
           🪙 <span id="startCoins">0</span> COINS
         </div>
+        <div class="doodle-pill bg-amber-200 px-3 py-0.5 text-xs font-bold text-zinc-900">
+          🏅 <span id="startBadgeCount">0/8</span> BADGES
+        </div>
       </div>
 
-      <h1 class="animate-wobble text-5xl sm:text-6xl font-bold tracking-wide text-amber-400 text-stroke leading-none mb-2">
+      <h1 class="animate-wobble text-4xl sm:text-6xl font-bold tracking-wide text-amber-400 text-stroke leading-none mb-2">
         Let Me Shit
       </h1>
 
@@ -216,39 +262,113 @@
                class="w-full px-3 py-1.5 rounded-xl border-2 border-zinc-900 bg-white text-zinc-900 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
       </div>
 
-      <!-- Action Buttons -->
-      <div class="flex flex-wrap items-center justify-center gap-2.5 mb-3">
-        <button id="playBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-xl px-8 py-2.5">
-          ▶ PLAY NOW
+      <!-- CO-OP LOBBY CARD -->
+      <div class="w-full bg-indigo-50 doodle-box p-3 mb-3 text-left">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-sm font-bold text-zinc-900">🌐 Online 2-Player Co-Op (PeerJS Room Code)</div>
+          <span id="coopStatusBadge" class="doodle-pill bg-zinc-200 px-2.5 py-0.5 text-[11px] font-bold text-zinc-800">
+            Offline / Solo
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+          <div class="bg-white border-2 border-zinc-900 rounded-xl p-2.5 flex flex-col gap-1.5">
+            <button id="createRoomBtn" class="doodle-btn bg-indigo-400 hover:bg-indigo-300 text-white font-bold text-sm py-2 px-3">
+              ➕ Create Co-Op Room
+            </button>
+            <div id="hostRoomInfo" class="hidden flex items-center justify-between bg-indigo-100 border border-indigo-400 rounded-lg px-2.5 py-1">
+              <span class="text-xs font-bold text-zinc-800">CODE: <span id="roomCodeDisplay" class="text-base text-indigo-700 tracking-widest">----</span></span>
+              <button id="copyRoomCodeBtn" class="text-[11px] font-bold bg-white border border-zinc-900 rounded px-2 py-0.5">📋 Copy</button>
+            </div>
+          </div>
+
+          <div class="bg-white border-2 border-zinc-900 rounded-xl p-2.5 flex flex-col gap-1.5">
+            <div class="flex gap-1.5">
+              <input id="joinCodeInput" type="text" maxlength="4" placeholder="ABCD"
+                     class="w-full px-3 py-1.5 rounded-xl border-2 border-zinc-900 bg-zinc-50 text-zinc-900 font-bold text-sm uppercase tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+              <button id="joinRoomBtn" class="doodle-btn bg-sky-400 hover:bg-sky-300 text-zinc-900 font-bold text-sm px-4 py-1.5 whitespace-nowrap">
+                🔗 Join
+              </button>
+            </div>
+            <div class="text-[10px] text-zinc-600 font-semibold">
+              Share your 4-letter code to fight Mini-Bosses together!
+            </div>
+          </div>
+        </div>
+
+        <div id="hostStartRow" class="hidden mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-lime-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div id="lobbyPeerText" class="text-xs font-bold text-emerald-800">✅ Partner connected! Ready to launch!</div>
+          <button id="startCoopBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-sm px-5 py-1.5">
+            🚀 START CO-OP
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Action Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+        <button id="playBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-lg sm:text-xl px-7 py-2.5">
+          ▶ PLAY SOLO
         </button>
-        <button id="shopToggleBtn" class="doodle-btn bg-sky-300 hover:bg-sky-200 text-zinc-900 font-bold text-base px-5 py-2.5">
-          🎨 SKINS & COLORS
+        <button id="labToggleBtn" class="doodle-btn bg-emerald-300 hover:bg-emerald-200 text-zinc-900 font-bold text-sm sm:text-base px-4 py-2.5">
+          🧪 UPGRADES LAB
         </button>
-        <button id="lbToggleBtn" class="doodle-btn bg-purple-300 hover:bg-purple-200 text-zinc-900 font-bold text-base px-5 py-2.5">
+        <button id="shopToggleBtn" class="doodle-btn bg-sky-300 hover:bg-sky-200 text-zinc-900 font-bold text-sm sm:text-base px-4 py-2.5">
+          🎨 SHOP
+        </button>
+        <button id="badgeToggleBtn" class="doodle-btn bg-amber-300 hover:bg-amber-200 text-zinc-900 font-bold text-sm sm:text-base px-4 py-2.5">
+          🏅 BADGES
+        </button>
+        <button id="lbToggleBtn" class="doodle-btn bg-purple-300 hover:bg-purple-200 text-zinc-900 font-bold text-sm sm:text-base px-4 py-2.5">
           🏆 TOP 5
         </button>
       </div>
 
-      <!-- Skins & Shit Colors Panel -->
+      <!-- Upgrades Lab (Skill Tree) Panel -->
+      <div id="labPanel" class="hidden w-full bg-emerald-50 doodle-box p-3 mb-3 text-left">
+        <div class="flex justify-between items-center mb-2">
+          <div class="text-sm font-bold text-zinc-900">🧪 Permanent Upgrades Lab (Max Lv.5)</div>
+          <div class="text-xs font-bold text-amber-800">🪙 <span id="labCoins">0</span></div>
+        </div>
+        <div id="upgradeGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+
+      <!-- Skins, Trails & Shit Colors Panel -->
       <div id="shopPanel" class="hidden w-full bg-amber-50 doodle-box p-3 mb-3 text-left">
         <div class="flex justify-between items-center mb-2">
           <div class="text-sm font-bold text-zinc-900">👕 Flyer Skins</div>
           <div class="text-xs font-bold text-amber-800">🪙 <span id="shopCoins">0</span></div>
         </div>
         <div id="skinGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3"></div>
-        <div class="text-sm font-bold text-zinc-900 mb-2">💩 Select Shit Color (Buy with Coins!)</div>
+        <div class="text-sm font-bold text-zinc-900 mb-2">✨ Trail Effects</div>
+        <div id="trailGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3"></div>
+        <div class="text-sm font-bold text-zinc-900 mb-2">💩 Select Shit Color</div>
         <div id="shitColorGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
       </div>
 
-      <!-- Top 5 Leaderboard Panel -->
+      <!-- Achievements / Badges Panel -->
+      <div id="badgePanel" class="hidden w-full bg-amber-50 doodle-box p-3 mb-3 text-left">
+        <div class="flex justify-between items-center mb-2">
+          <div class="text-sm font-bold text-zinc-900">🏅 Achievements & Badges</div>
+          <div id="badgePanelProgress" class="text-xs font-bold text-amber-800">0 / 8 Unlocked</div>
+        </div>
+        <div id="badgeGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+      </div>
+
+      <!-- Top 5 Leaderboard & Save Tools Panel -->
       <div id="lbPanel" class="hidden w-full bg-purple-50 doodle-box p-3 mb-3">
         <div class="text-sm font-bold text-zinc-900 mb-2">🏆 Top 5 All-Time Legends</div>
-        <div id="lbList" class="flex flex-col gap-1 text-left text-xs sm:text-sm"></div>
+        <div id="lbList" class="flex flex-col gap-1 text-left text-xs sm:text-sm mb-3"></div>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button id="exportSaveBtn" class="doodle-btn bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-bold px-3 py-1.5">📤 Copy Save JSON</button>
+          <button id="importSaveBtn" class="doodle-btn bg-sky-200 hover:bg-sky-100 text-zinc-900 text-xs font-bold px-3 py-1.5">📥 Import Save JSON</button>
+          <button id="resetSaveBtn" class="doodle-btn bg-rose-200 hover:bg-rose-100 text-zinc-900 text-xs font-bold px-3 py-1.5">🗑️ Reset Save</button>
+        </div>
+        <div id="saveStatus" class="text-[11px] font-bold text-emerald-700 mt-1.5 min-h-[16px]"></div>
       </div>
 
       <!-- Starting Region Select -->
       <div class="w-full mb-3">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">7 Dynamic Regions (Auto-cycles every 200m!)</div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">7 Dynamic Regions (Boss every 500m • Auto-cycles every 200m)</div>
         <div class="flex flex-wrap justify-center gap-1.5" id="biomeSelect"></div>
       </div>
 
@@ -260,22 +380,22 @@
         </div>
         <div class="bg-pink-100 border-2 border-zinc-900 rounded-xl p-2">
           <div class="font-bold text-xs text-zinc-900">🚀 Turbo Fart</div>
-          <div class="text-[10px] text-zinc-700">Shift / E or Button</div>
+          <div class="text-[10px] text-zinc-700">Shift / E (Damages Boss!)</div>
         </div>
         <div class="bg-amber-100 border-2 border-zinc-900 rounded-xl p-2">
           <div class="font-bold text-xs text-zinc-900">💦 Splat Jet</div>
-          <div class="text-[10px] text-zinc-700">Q / S / ↓ or Button</div>
+          <div class="text-[10px] text-zinc-700">Q / S / ↓ (Damages Boss!)</div>
         </div>
-        <div class="bg-lime-100 border-2 border-zinc-900 rounded-xl p-2">
-          <div class="font-bold text-xs text-zinc-900">🏪 Drive-Thru</div>
-          <div class="text-[10px] text-zinc-700">KFC, Jollibee = Boost!</div>
+        <div class="bg-yellow-100 border-2 border-zinc-900 rounded-xl p-2">
+          <div class="font-bold text-xs text-zinc-900">🔥 Mega Fever</div>
+          <div class="text-[10px] text-zinc-700">Hit Combo x8 = 2x Coins!</div>
         </div>
       </div>
 
-      <!-- Best Stats Footer -->
       <div class="mt-2.5 flex flex-wrap justify-center gap-4 text-xs font-bold text-zinc-700">
         <span>🏆 Best: <span id="startBestScore" class="text-zinc-900">0</span></span>
-        <span>💩 Total Pranks: <span id="startTotalPranks" class="text-zinc-900">0</span></span>
+        <span>💩 Pranks: <span id="startTotalPranks" class="text-zinc-900">0</span></span>
+        <span>👑 Bosses: <span id="startBossKills" class="text-zinc-900">0</span></span>
         <span>📏 Best Dist: <span id="startBestDist" class="text-zinc-900">0m</span></span>
       </div>
     </div>
@@ -301,7 +421,6 @@
       <p id="goPlayerTag" class="text-xs font-bold text-purple-700 mb-0.5"></p>
       <p id="gameOverReason" class="text-sm font-bold text-zinc-600 mb-3">Ran out of gas!</p>
 
-      <!-- Stats Grid -->
       <div class="grid grid-cols-2 gap-2 mb-3">
         <div class="bg-amber-100 border-2 border-zinc-900 rounded-xl p-2">
           <div class="text-[10px] font-bold text-zinc-600">SCORE</div>
@@ -321,24 +440,29 @@
         </div>
       </div>
 
-      <div class="flex justify-center gap-3 bg-fuchsia-100 border-2 border-zinc-900 rounded-xl p-1.5 mb-3 text-xs font-bold text-zinc-800">
+      <div class="flex flex-wrap justify-center gap-2 bg-fuchsia-100 border-2 border-zinc-900 rounded-xl p-1.5 mb-3 text-xs font-bold text-zinc-800">
         <span>📏 Dist: <span id="goDist">0m</span></span>
         <span>•</span>
         <span>🔥 Max Combo: <span id="goMaxCombo" class="text-fuchsia-700">x1</span></span>
+        <span>•</span>
+        <span>👑 Bosses: <span id="goBosses" class="text-rose-700">0</span></span>
       </div>
 
-      <!-- Newly Unlocked Skin Notification -->
+      <div id="goMissions" class="bg-emerald-50 border-2 border-zinc-900 rounded-xl p-2 mb-3 text-left text-xs"></div>
+
       <div id="goUnlockBox" class="hidden bg-yellow-200 border-2 border-zinc-900 rounded-xl p-2 mb-3 text-xs font-bold text-zinc-900 animate-bounce">
-        🎉 NEW SKIN UNLOCKED: <span id="goUnlockName"></span>!
+        🎉 UNLOCKED: <span id="goUnlockName"></span>!
       </div>
 
-      <!-- Mini Leaderboard -->
       <div class="bg-white border-2 border-zinc-900 rounded-xl p-2 mb-3 text-left">
         <div class="text-[11px] font-bold text-zinc-700 mb-1">🏆 Top 5 Leaderboard</div>
         <div id="goLbList" class="flex flex-col gap-0.5 text-xs"></div>
       </div>
 
       <div class="flex flex-wrap justify-center gap-2.5">
+        <button id="copyRunBtn" class="doodle-btn bg-amber-200 hover:bg-amber-100 text-zinc-900 font-bold text-xs px-3 py-2">
+          📋 Share Card
+        </button>
         <button id="restartBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-lg px-6 py-2.5">
           🔄 PLAY AGAIN
         </button>
@@ -349,15 +473,128 @@
     </div>
   </div>
 
+  <!-- Custom Non-Blocking Modal (Replaces alert/confirm/prompt) -->
+  <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="doodle-box bg-[#fffdf5] p-5 max-w-sm w-full text-center">
+      <div id="modalTitle" class="text-lg font-bold text-zinc-900 mb-2">Notice</div>
+      <div id="modalMessage" class="text-xs sm:text-sm text-zinc-700 mb-3"></div>
+      <textarea id="modalInput" class="hidden w-full h-24 p-2 mb-3 text-xs font-mono border-2 border-zinc-900 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+      <div class="flex justify-center gap-2">
+        <button id="modalCancelBtn" class="hidden doodle-btn bg-zinc-200 hover:bg-zinc-100 text-zinc-900 font-bold text-xs px-4 py-2">Cancel</button>
+        <button id="modalOkBtn" class="doodle-btn bg-lime-400 hover:bg-lime-300 text-zinc-900 font-bold text-xs px-5 py-2">OK</button>
+      </div>
+    </div>
+  </div>
+
 <script>
 (() => {
   'use strict';
 
   // =========================================================================
-  // CANVAS & RESPONSIVE DPR SIZING
+  // SAFE STORAGE, TOAST BANNER & CUSTOM MODAL HELPERS
+  // =========================================================================
+  const memoryFallback = {};
+  const safeStorage = {
+    getItem(k) {
+      try { return window.localStorage.getItem(k); } catch (e) { return memoryFallback[k] ?? null; }
+    },
+    setItem(k, v) {
+      try { window.localStorage.setItem(k, v); } catch (e) { memoryFallback[k] = v; }
+    },
+    removeItem(k) {
+      try { window.localStorage.removeItem(k); } catch (e) { delete memoryFallback[k]; }
+    }
+  };
+
+  function showToast(msg, duration = 2600) {
+    const el = document.getElementById('toastBanner');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.add('hidden'), duration);
+  }
+
+  const modalEl = document.getElementById('customModal');
+  const modalTitleEl = document.getElementById('modalTitle');
+  const modalMsgEl = document.getElementById('modalMessage');
+  const modalInputEl = document.getElementById('modalInput');
+  const modalCancelBtn = document.getElementById('modalCancelBtn');
+  const modalOkBtn = document.getElementById('modalOkBtn');
+
+  function showModal({ title = 'Notice', message = '', showInput = false, defaultValue = '', showCancel = false, onOk = null }) {
+    modalTitleEl.textContent = title;
+    modalMsgEl.textContent = message;
+    modalInputEl.classList.toggle('hidden', !showInput);
+    modalInputEl.value = defaultValue;
+    modalCancelBtn.classList.toggle('hidden', !showCancel);
+    modalEl.classList.remove('hidden');
+    modalEl.classList.add('flex');
+    modalOkBtn.onclick = () => {
+      modalEl.classList.add('hidden');
+      modalEl.classList.remove('flex');
+      if (onOk) onOk(showInput ? modalInputEl.value : true);
+    };
+    modalCancelBtn.onclick = () => {
+      modalEl.classList.add('hidden');
+      modalEl.classList.remove('flex');
+    };
+  }
+
+  function copyTextSafe(text, onDone) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok && onDone) { onDone(true); return; }
+    } catch (e) {}
+    showModal({ title: 'Copy Text', message: 'Select and copy the text below:', showInput: true, defaultValue: text });
+    if (onDone) onDone(false);
+  }
+
+  // Runtime manifest injection
+  try {
+    const manifest = {
+      name: 'Let Me Shit — Doodle Fart Flyer Co-Op v3',
+      short_name: 'Let Me Shit',
+      display: 'standalone',
+      start_url: '.',
+      background_color: '#1a1a2e',
+      theme_color: '#fbbf24'
+    };
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(blob);
+    document.head.appendChild(link);
+  } catch (e) {}
+
+  // =========================================================================
+  // CANVAS & RESPONSIVE DPR SIZING + roundRect POLYFILL
   // =========================================================================
   const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+  if (!canvas || !ctx) return;
+
+  if (!CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+      const rad = typeof r === 'number' ? r : (Array.isArray(r) ? r[0] : 0);
+      this.beginPath();
+      this.moveTo(x + rad, y);
+      this.arcTo(x + w, y, x + w, y + h, rad);
+      this.arcTo(x + w, y + h, x, y + h, rad);
+      this.arcTo(x, y + h, x, y, rad);
+      this.arcTo(x, y, x + w, y, rad);
+      this.closePath();
+      return this;
+    };
+  }
+
   let W = window.innerWidth;
   let H = window.innerHeight;
   let GROUND_H = 104;
@@ -365,8 +602,8 @@
 
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth;
-    H = window.innerHeight;
+    W = Math.max(320, window.innerWidth);
+    H = Math.max(320, window.innerHeight);
     canvas.width = Math.floor(W * dpr);
     canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -376,16 +613,48 @@
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
 
+  function clampPct(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, n));
+  }
+
   // =========================================================================
-  // SAVE DATA, SKINS, SHIT COLORS & LEADERBOARD
+  // SAVE DATA, SKILL TREE, SKINS, TRAILS, SHIT COLORS & ACHIEVEMENTS
   // =========================================================================
-  const STORAGE_KEY = 'let_me_shit_save_v2';
+  const STORAGE_KEY = 'let_me_shit_save_v3';
+
+  const UPGRADES = [
+    { id: 'gasTank', name: 'Gas Tank', icon: '⛽', desc: 'Slower gas drain per level', baseCost: 60, scale: 1.75 },
+    { id: 'tacoMastery', name: 'Taco Mastery', icon: '🌮', desc: 'More turbo & shit charge from food', baseCost: 70, scale: 1.75 },
+    { id: 'coinMagnet', name: 'Coin Magnet', icon: '🧲', desc: 'Wider passive pull + bonus coins', baseCost: 80, scale: 1.8 },
+    { id: 'turboThruster', name: 'Turbo Thruster', icon: '🚀', desc: 'Longer Turbo Fart duration', baseCost: 90, scale: 1.85 },
+    { id: 'shieldCap', name: 'Shield Capacitor', icon: '🫧', desc: 'Chance to spawn with Bubble Shield', baseCost: 100, scale: 1.85 },
+  ];
+
+  const BADGES = [
+    { id: 'first_prank', name: 'First Prank', icon: '💩', desc: 'Prank your first NPC', check: s => s.totalPranks >= 1 },
+    { id: 'drivethru', name: 'Drive-Thru Regular', icon: '🍗', desc: 'Hit 5 Drive-Thru shops', check: s => s.totalShops >= 5 },
+    { id: 'boss_slayer', name: 'Boss Slayer', icon: '👑', desc: 'Defeat a Mini-Boss', check: s => s.bossKills >= 1 },
+    { id: 'coop_hero', name: 'Co-Op Hero', icon: '🤝', desc: 'Complete a Co-Op run', check: s => s.coopRuns >= 1 },
+    { id: 'fever_master', name: 'Fever Master', icon: '🔥', desc: 'Trigger Mega Fever (x8)', check: s => s.feverCount >= 1 },
+    { id: 'rich_farter', name: 'Rich Farter', icon: '🪙', desc: 'Earn 500+ total coins', check: s => s.totalCoinsEarned >= 500 },
+    { id: 'dist_1000', name: '1000m Club', icon: '🚀', desc: 'Reach 1,000m distance', check: s => s.bestDist >= 1000 },
+    { id: 'maxed_out', name: 'Fully Upgraded', icon: '🧪', desc: 'Max any upgrade to Lv.5', check: s => Object.values(s.upgrades || {}).some(v => v >= 5) },
+  ];
 
   const SKINS = [
     { id: 'classic', name: 'Classic Doodle', desc: 'White tee & blue jeans', reqText: 'Unlocked', unlocked: () => true, icon: '👕' },
     { id: 'hero', name: 'Superhero Cape', desc: 'Red cape & bold mask', reqText: 'Score 1,000+', unlocked: s => s.bestScore >= 1000, icon: '🦸' },
     { id: 'golden', name: 'Golden Legend', desc: 'Shiny solid gold suit', reqText: '15 Total Pranks', unlocked: s => s.totalPranks >= 15, icon: '👑' },
     { id: 'space', name: 'Space Cadet', desc: 'Retro astronaut suit', reqText: 'Reach 500m', unlocked: s => s.bestDist >= 500, icon: '🧑‍🚀' },
+  ];
+
+  const TRAILS = [
+    { id: 'gas', name: 'Gas Puffs', cost: 0, icon: '💨' },
+    { id: 'stink', name: 'Comic Stink', cost: 75, icon: '🤢' },
+    { id: 'confetti', name: 'Confetti', cost: 160, icon: '🎊' },
+    { id: 'pixels', name: 'Pixel Blocks', cost: 260, icon: '🟦' },
   ];
 
   const SHIT_COLORS = [
@@ -397,46 +666,87 @@
     { id: 'rainbow', name: 'Rainbow Unicorn', hex: 'rainbow', cost: 500, icon: '🦄' },
   ];
 
-  function loadSave() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const p = JSON.parse(raw);
-        return {
-          playerName: p.playerName || 'Doodle Hero',
-          bestScore: Number(p.bestScore) || 0,
-          totalPranks: Number(p.totalPranks) || 0,
-          bestDist: Number(p.bestDist) || 0,
-          coins: Number(p.coins) || 0,
-          selectedSkin: p.selectedSkin || 'classic',
-          selectedShitColor: p.selectedShitColor || 'brown',
-          ownedShitColors: Array.isArray(p.ownedShitColors) ? p.ownedShitColors : ['brown'],
-          leaderboard: Array.isArray(p.leaderboard) ? p.leaderboard : [],
-        };
-      }
-    } catch (e) {}
+  function defaultUpgrades() {
+    return { gasTank: 0, tacoMastery: 0, coinMagnet: 0, turboThruster: 0, shieldCap: 0 };
+  }
+
+  function defaultSave() {
     return {
       playerName: 'Doodle Hero',
       bestScore: 0,
       totalPranks: 0,
+      totalShops: 0,
+      bossKills: 0,
+      coopRuns: 0,
+      feverCount: 0,
+      totalCoinsEarned: 0,
       bestDist: 0,
       coins: 0,
       selectedSkin: 'classic',
+      selectedTrail: 'gas',
+      ownedTrails: ['gas'],
       selectedShitColor: 'brown',
       ownedShitColors: ['brown'],
+      upgrades: defaultUpgrades(),
+      badges: [],
       leaderboard: [],
     };
   }
 
-  let saveData = loadSave();
-  function persistSave() {
+  function loadSave() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+      const raw = safeStorage.getItem(STORAGE_KEY) || safeStorage.getItem('let_me_shit_save_v2');
+      if (raw) {
+        const p = JSON.parse(raw);
+        const def = defaultSave();
+        return {
+          ...def,
+          playerName: p.playerName || def.playerName,
+          bestScore: Number(p.bestScore) || 0,
+          totalPranks: Number(p.totalPranks) || 0,
+          totalShops: Number(p.totalShops) || 0,
+          bossKills: Number(p.bossKills) || 0,
+          coopRuns: Number(p.coopRuns) || 0,
+          feverCount: Number(p.feverCount) || 0,
+          totalCoinsEarned: Number(p.totalCoinsEarned) || (Number(p.coins) || 0),
+          bestDist: Number(p.bestDist) || 0,
+          coins: Number(p.coins) || 0,
+          selectedSkin: p.selectedSkin || def.selectedSkin,
+          selectedTrail: p.selectedTrail || def.selectedTrail,
+          ownedTrails: Array.isArray(p.ownedTrails) && p.ownedTrails.length ? p.ownedTrails : def.ownedTrails,
+          selectedShitColor: p.selectedShitColor || def.selectedShitColor,
+          ownedShitColors: Array.isArray(p.ownedShitColors) && p.ownedShitColors.length ? p.ownedShitColors : def.ownedShitColors,
+          upgrades: { ...defaultUpgrades(), ...(p.upgrades || {}) },
+          badges: Array.isArray(p.badges) ? p.badges : [],
+          leaderboard: Array.isArray(p.leaderboard) ? p.leaderboard : [],
+        };
+      }
     } catch (e) {}
+    return defaultSave();
   }
 
-  function getActiveShitHex() {
-    const id = saveData.selectedShitColor;
+  let saveData = loadSave();
+  function persistSave() {
+    try { safeStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
+  }
+
+  function getUpgradeCost(up, level) {
+    return Math.round(up.baseCost * Math.pow(up.scale, level));
+  }
+
+  function checkAndAwardBadges() {
+    const newly = [];
+    for (const b of BADGES) {
+      if (!saveData.badges.includes(b.id) && b.check(saveData)) {
+        saveData.badges.push(b.id);
+        newly.push(b);
+      }
+    }
+    if (newly.length) persistSave();
+    return newly;
+  }
+
+  function getShitHexById(id) {
     if (id === 'rainbow') {
       const cols = ['#ef4444', '#f97316', '#facc15', '#4ade80', '#38bdf8', '#a855f7'];
       return cols[Math.floor(timeElapsed * 14) % cols.length];
@@ -444,9 +754,10 @@
     const found = SHIT_COLORS.find(c => c.id === id);
     return found ? found.hex : '#78350f';
   }
+  function getActiveShitHex() { return getShitHexById(saveData.selectedShitColor); }
 
   // =========================================================================
-  // 7 DYNAMIC BIOMES / REGIONS
+  // 7 DYNAMIC BIOMES & FLOATING FAST-FOOD SHOPS
   // =========================================================================
   const BIOMES = [
     { name: 'Suburbs', icon: '🏡', skyTop: '#87CEFA', skyBot: '#E8F7FF', groundTop: '#65a30d', groundMain: '#78716c', gravity: 980, badgeClass: 'bg-sky-300' },
@@ -459,9 +770,6 @@
   ];
   let startingBiome = 0;
 
-  // =========================================================================
-  // FLOATING FAST-FOOD SHOPS
-  // =========================================================================
   const SHOPS = [
     { name: 'KFC', icon: '🍗', color: '#dc2626', accent: '#fef2f2', boostText: 'KFC BUCKET BOOST!!' },
     { name: 'JOLLIBEE', icon: '🐝', color: '#ef4444', accent: '#fde047', boostText: 'CHICKENJOY POWER!!' },
@@ -470,8 +778,14 @@
     { name: 'DONUT KING', icon: '🍩', color: '#ec4899', accent: '#fbcfe8', boostText: 'SUGAR RUSH!!' },
   ];
 
+  const BOSS_DEFS = [
+    { name: 'MEGA PIGEON KING', icon: '👑🕊️', maxHp: 110, color: '#94a3b8', proj: 'egg' },
+    { name: 'EVIL VACUUM DRONE', icon: '🤖🛸', maxHp: 140, color: '#38bdf8', proj: 'zap' },
+    { name: 'TURBO TOILET BOSS', icon: '🚽🔥', maxHp: 175, color: '#f8fafc', proj: 'plunger' },
+  ];
+
   // =========================================================================
-  // WEB AUDIO API + WEB SPEECH API VOICE LINES
+  // WEB AUDIO API & WEB SPEECH API
   // =========================================================================
   let audioCtx = null;
   let muted = false;
@@ -491,17 +805,20 @@
     return audioCtx;
   }
 
+  function stopSpeech() {
+    try { if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
   let lastSpeechAt = 0;
   function speak(text, pitch = 1.1, rate = 1.05, force = false) {
-    if (muted || typeof window.speechSynthesis === 'undefined') return;
+    if (muted || gameState !== 'playing' || typeof window.speechSynthesis === 'undefined') return;
     const now = performance.now();
     if (!force && now - lastSpeechAt < 2600) return;
     lastSpeechAt = now;
     try {
+      window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.pitch = pitch;
-      utter.rate = rate;
-      utter.volume = 0.85;
+      utter.pitch = pitch; utter.rate = rate; utter.volume = 0.85;
       window.speechSynthesis.speak(utter);
     } catch (e) {}
   }
@@ -513,49 +830,34 @@
     const now = ac.currentTime;
     if (now - lastFartSound < 0.085) return;
     lastFartSound = now;
-
-    const osc = ac.createOscillator();
-    const lfo = ac.createOscillator();
-    const lfoGain = ac.createGain();
-    const filter = ac.createBiquadFilter();
-    const gain = ac.createGain();
-
+    const osc = ac.createOscillator(), lfo = ac.createOscillator(), lfoGain = ac.createGain();
+    const filter = ac.createBiquadFilter(), gain = ac.createGain();
     osc.type = 'sawtooth';
     const baseFreq = 65 + Math.random() * 45;
     osc.frequency.setValueAtTime(baseFreq, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(38, baseFreq * 0.58), now + 0.14);
-
     lfo.frequency.setValueAtTime(18 + Math.random() * 14, now);
     lfoGain.gain.setValueAtTime(22, now);
     lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(340 * intensity, now);
-    filter.Q.setValueAtTime(4, now);
-
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(340 * intensity, now); filter.Q.setValueAtTime(4, now);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.11 * Math.min(intensity, 1.3), now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-
     osc.connect(filter); filter.connect(gain); gain.connect(ac.destination);
-    osc.start(now); lfo.start(now);
-    osc.stop(now + 0.16); lfo.stop(now + 0.16);
+    osc.start(now); lfo.start(now); osc.stop(now + 0.16); lfo.stop(now + 0.16);
   }
 
   function playTurbo() {
     if (muted) return;
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
-    const src = ac.createBufferSource();
-    src.buffer = noiseBuffer;
-    const filter = ac.createBiquadFilter();
-    filter.type = 'bandpass';
+    const src = ac.createBufferSource(); src.buffer = noiseBuffer;
+    const filter = ac.createBiquadFilter(); filter.type = 'bandpass';
     filter.frequency.setValueAtTime(180, now);
     filter.frequency.exponentialRampToValueAtTime(1100, now + 0.4);
     filter.frequency.exponentialRampToValueAtTime(250, now + 1.0);
     const g = ac.createGain();
-    g.gain.setValueAtTime(0.01, now);
-    g.gain.linearRampToValueAtTime(0.24, now + 0.08);
+    g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(0.24, now + 0.08);
     g.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
     src.connect(filter); filter.connect(g); g.connect(ac.destination);
     src.start(now); src.stop(now + 1.05);
@@ -568,16 +870,13 @@
     const now = ac.currentTime;
     if (now - lastSplatSound < 0.07) return;
     lastSplatSound = now;
-    const src = ac.createBufferSource();
-    src.buffer = noiseBuffer;
-    const filter = ac.createBiquadFilter();
-    filter.type = 'bandpass';
+    const src = ac.createBufferSource(); src.buffer = noiseBuffer;
+    const filter = ac.createBiquadFilter(); filter.type = 'bandpass';
     filter.frequency.setValueAtTime(520 + Math.random() * 240, now);
     filter.frequency.exponentialRampToValueAtTime(160, now + 0.12);
     filter.Q.setValueAtTime(5, now);
     const g = ac.createGain();
-    g.gain.setValueAtTime(0.18, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
     src.connect(filter); filter.connect(g); g.connect(ac.destination);
     src.start(now); src.stop(now + 0.14);
   }
@@ -586,13 +885,10 @@
     if (muted) return;
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const g = ac.createGain();
+    const osc = ac.createOscillator(), g = ac.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(988, now);
-    osc.frequency.setValueAtTime(1319, now + 0.06);
-    g.gain.setValueAtTime(0.12, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.frequency.setValueAtTime(988, now); osc.frequency.setValueAtTime(1319, now + 0.06);
+    g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
     osc.connect(g); g.connect(ac.destination);
     osc.start(now); osc.stop(now + 0.21);
   }
@@ -602,48 +898,11 @@
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
     [1046, 1318, 1568, 2093].forEach((f, i) => {
-      const osc = ac.createOscillator();
-      const g = ac.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, now + i * 0.045);
-      g.gain.setValueAtTime(0.14, now + i * 0.045);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.28);
+      const osc = ac.createOscillator(), g = ac.createGain();
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(f, now + i * 0.045);
+      g.gain.setValueAtTime(0.14, now + i * 0.045); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.28);
       osc.connect(g); g.connect(ac.destination);
       osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.3);
-    });
-  }
-
-  function playReliefChime() {
-    if (muted) return;
-    const ac = ensureAudio(); if (!ac) return;
-    const now = ac.currentTime;
-    [523, 659, 784, 1046, 1318].forEach((f, i) => {
-      const osc = ac.createOscillator();
-      const g = ac.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, now + i * 0.07);
-      g.gain.setValueAtTime(0.11, now + i * 0.07);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.35);
-      osc.connect(g); g.connect(ac.destination);
-      osc.start(now + i * 0.07); osc.stop(now + i * 0.07 + 0.38);
-    });
-    speak('Ah, refreshing!', 1.2, 0.95, true);
-  }
-
-  function playEat(spicy = false) {
-    if (muted) return;
-    const ac = ensureAudio(); if (!ac) return;
-    const now = ac.currentTime;
-    const notes = spicy ? [392, 523, 659, 784] : [330, 440, 554];
-    notes.forEach((f, i) => {
-      const osc = ac.createOscillator();
-      const g = ac.createGain();
-      osc.type = spicy ? 'square' : 'triangle';
-      osc.frequency.setValueAtTime(f, now + i * 0.045);
-      g.gain.setValueAtTime(0.08, now + i * 0.045);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.12);
-      osc.connect(g); g.connect(ac.destination);
-      osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.13);
     });
   }
 
@@ -652,14 +911,26 @@
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
     [523, 659, 784, 1046].forEach((f, i) => {
-      const osc = ac.createOscillator();
-      const g = ac.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, now + i * 0.055);
-      g.gain.setValueAtTime(0.11, now + i * 0.055);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.24);
+      const osc = ac.createOscillator(), g = ac.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + i * 0.055);
+      g.gain.setValueAtTime(0.11, now + i * 0.055); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.24);
       osc.connect(g); g.connect(ac.destination);
       osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.25);
+    });
+  }
+
+  function playReliefChime() { playChime(); speak('Ah, refreshing!', 1.2, 0.95, true); }
+
+  function playEat(spicy = false) {
+    if (muted) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const now = ac.currentTime;
+    (spicy ? [392, 523, 659, 784] : [330, 440, 554]).forEach((f, i) => {
+      const osc = ac.createOscillator(), g = ac.createGain();
+      osc.type = spicy ? 'square' : 'triangle'; osc.frequency.setValueAtTime(f, now + i * 0.045);
+      g.gain.setValueAtTime(0.08, now + i * 0.045); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.12);
+      osc.connect(g); g.connect(ac.destination);
+      osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.13);
     });
   }
 
@@ -667,14 +938,9 @@
     if (muted) return;
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const g = ac.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
-    g.gain.setValueAtTime(0.22, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-    const f = ac.createBiquadFilter();
+    const osc = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+    g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
     f.type = 'lowpass'; f.frequency.setValueAtTime(420, now);
     osc.connect(f); f.connect(g); g.connect(ac.destination);
     osc.start(now); osc.stop(now + 0.5);
@@ -684,15 +950,11 @@
     if (muted) return;
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const g = ac.createGain();
+    const osc = ac.createOscillator(), g = ac.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(170, now);
-    osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.28);
-    osc.frequency.exponentialRampToValueAtTime(480, now + 0.4);
-    g.gain.setValueAtTime(0.18, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    osc.frequency.setValueAtTime(170, now); osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.28); osc.frequency.exponentialRampToValueAtTime(480, now + 0.4);
+    g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
     osc.connect(g); g.connect(ac.destination);
     osc.start(now); osc.stop(now + 0.44);
   }
@@ -701,15 +963,12 @@
     if (muted) return;
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const g = ac.createGain();
+    const osc = ac.createOscillator(), g = ac.createGain();
     osc.type = 'triangle';
     const start = 480 + Math.random() * 200;
-    osc.frequency.setValueAtTime(start, now);
-    osc.frequency.exponentialRampToValueAtTime(start * 1.6, now + 0.11);
+    osc.frequency.setValueAtTime(start, now); osc.frequency.exponentialRampToValueAtTime(start * 1.6, now + 0.11);
     osc.frequency.exponentialRampToValueAtTime(start * 0.9, now + 0.2);
-    g.gain.setValueAtTime(0.1, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
     osc.connect(g); g.connect(ac.destination);
     osc.start(now); osc.stop(now + 0.23);
   }
@@ -718,12 +977,9 @@
     if (muted) return;
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const g = ac.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(920, now);
-    g.gain.setValueAtTime(0.05, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = 'square'; osc.frequency.setValueAtTime(920, now);
+    g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
     osc.connect(g); g.connect(ac.destination);
     osc.start(now); osc.stop(now + 0.12);
   }
@@ -732,35 +988,312 @@
     if (muted) return;
     const ac = ensureAudio(); if (!ac) return;
     const now = ac.currentTime;
-    const src = ac.createBufferSource();
-    src.buffer = noiseBuffer;
-    const f = ac.createBiquadFilter();
-    f.type = 'lowpass'; f.frequency.setValueAtTime(600, now);
-    f.frequency.exponentialRampToValueAtTime(90, now + 0.45);
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.28, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    const src = ac.createBufferSource(); src.buffer = noiseBuffer;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(600, now); f.frequency.exponentialRampToValueAtTime(90, now + 0.45);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
     src.connect(f); f.connect(g); g.connect(ac.destination);
     src.start(now); src.stop(now + 0.5);
   }
 
   // =========================================================================
-  // GAME STATE
+  // PEERJS ONLINE CO-OP NETWORKING (Hardened)
+  // =========================================================================
+  const PEER_PREFIX = 'letmeshit-coop-';
+  let netRole = 'solo'; // 'solo' | 'host' | 'client'
+  let peer = null;
+  let conn = null;
+  let roomCode = '';
+  let netSendAccum = 0;
+
+  const remote = {
+    connected: false,
+    name: 'Partner',
+    skin: 'classic',
+    trail: 'gas',
+    shitColor: 'brown',
+    x: 180, y: 200, targetY: 200, vy: 0, angle: 0,
+    face: 'happy',
+    thrust: false, splat: false,
+    downed: false, shield: false,
+    turboTimer: 0, chiliTimer: 0, reliefTimer: 0,
+    gas: 100, shit: 50,
+  };
+
+  function randomRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let out = '';
+    for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function setCoopStatus(text, colorClass = 'bg-zinc-200') {
+    const badge = document.getElementById('coopStatusBadge');
+    if (!badge) return;
+    badge.textContent = text;
+    badge.className = `doodle-pill ${colorClass} px-2.5 py-0.5 text-[11px] font-bold text-zinc-900`;
+  }
+
+  function disconnectCoop() {
+    try { if (conn) conn.close(); } catch (e) {}
+    try { if (peer) peer.destroy(); } catch (e) {}
+    conn = null; peer = null; roomCode = '';
+    remote.connected = false; netRole = 'solo';
+    document.getElementById('hostRoomInfo').classList.add('hidden');
+    document.getElementById('hostStartRow').classList.add('hidden');
+    document.getElementById('startCoopBtn').classList.remove('hidden');
+    setCoopStatus('Offline / Solo', 'bg-zinc-200');
+  }
+
+  function createCoopRoom() {
+    try {
+      if (typeof Peer === 'undefined') {
+        setCoopStatus('Offline / Solo Fallback', 'bg-amber-200');
+        showModal({ title: 'PeerJS Unavailable', message: 'Could not load PeerJS from CDN. Check your internet connection or play Solo!' });
+        return;
+      }
+      disconnectCoop();
+      roomCode = randomRoomCode();
+      netRole = 'host';
+      setCoopStatus(`Hosting ${roomCode}...`, 'bg-amber-200');
+      document.getElementById('hostRoomInfo').classList.remove('hidden');
+      document.getElementById('roomCodeDisplay').textContent = roomCode;
+
+      peer = new Peer(PEER_PREFIX + roomCode);
+      peer.on('open', () => setCoopStatus(`Room ${roomCode} (Waiting)`, 'bg-amber-300'));
+      peer.on('connection', c => {
+        if (conn && conn.open) { try { c.close(); } catch (e) {} return; }
+        conn = c;
+        bindConnection(conn);
+      });
+      peer.on('error', err => {
+        setCoopStatus('Offline / Solo', 'bg-rose-300');
+        showToast('Co-Op error: ' + (err.type || 'Connection failed'));
+      });
+    } catch (e) {
+      netRole = 'solo';
+      setCoopStatus('Offline / Solo', 'bg-rose-300');
+      showToast('PeerJS failed to initialize. Playing Solo.');
+    }
+  }
+
+  function joinCoopRoom() {
+    try {
+      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+      if (code.length !== 4) {
+        showModal({ title: 'Invalid Code', message: 'Please enter a 4-letter Co-Op Room Code.' });
+        return;
+      }
+      if (typeof Peer === 'undefined') {
+        setCoopStatus('Offline / Solo Fallback', 'bg-amber-200');
+        showModal({ title: 'PeerJS Unavailable', message: 'Could not load PeerJS from CDN. Check your internet connection or play Solo!' });
+        return;
+      }
+      disconnectCoop();
+      roomCode = code;
+      netRole = 'client';
+      setCoopStatus(`Joining ${code}...`, 'bg-sky-200');
+
+      peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect(PEER_PREFIX + code, { reliable: false });
+        bindConnection(conn);
+      });
+      peer.on('error', () => {
+        netRole = 'solo';
+        setCoopStatus('Join Failed', 'bg-rose-300');
+        showToast('Could not join room ' + code);
+      });
+    } catch (e) {
+      netRole = 'solo';
+      setCoopStatus('Offline / Solo', 'bg-rose-300');
+      showToast('PeerJS failed to join.');
+    }
+  }
+
+  function bindConnection(c) {
+    c.on('open', () => {
+      remote.connected = true;
+      setCoopStatus(`Connected • ${roomCode}`, 'bg-lime-300');
+      playChime();
+      sendNet({
+        type: 'hello',
+        name: saveData.playerName,
+        skin: saveData.selectedSkin,
+        trail: saveData.selectedTrail,
+        shitColor: saveData.selectedShitColor,
+      });
+      if (netRole === 'host') {
+        document.getElementById('hostStartRow').classList.remove('hidden');
+        document.getElementById('lobbyPeerText').textContent = `✅ ${remote.name} joined! Ready to fly!`;
+      } else {
+        document.getElementById('hostStartRow').classList.remove('hidden');
+        document.getElementById('lobbyPeerText').textContent = '✅ Connected! Waiting for Host to start...';
+        document.getElementById('startCoopBtn').classList.add('hidden');
+      }
+    });
+
+    c.on('data', msg => handleNetMessage(msg));
+
+    c.on('close', () => {
+      const wasClient = netRole === 'client';
+      remote.connected = false;
+      disconnectCoop();
+      if (gameState === 'playing' && wasClient) {
+        showToast('Host disconnected! Returning to menu...', 3200);
+        goToMenu();
+      } else if (gameState === 'playing') {
+        showToast('Partner disconnected! Continuing Solo...', 2600);
+      }
+    });
+  }
+
+  function sendNet(payload) {
+    if (conn && conn.open) {
+      try { conn.send(payload); } catch (e) {}
+    }
+  }
+
+  function handleNetMessage(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'hello') {
+      remote.name = String(msg.name || 'Partner').slice(0, 16);
+      remote.skin = msg.skin || 'classic';
+      remote.trail = msg.trail || 'gas';
+      remote.shitColor = msg.shitColor || 'brown';
+      if (netRole === 'host') {
+        document.getElementById('lobbyPeerText').textContent = `✅ ${remote.name} joined! Ready to fly!`;
+      }
+    } else if (msg.type === 'start' && netRole === 'client') {
+      startingBiome = msg.biome || 0;
+      startGame(true);
+    } else if (msg.type === 'gameover' && netRole === 'client') {
+      score = msg.score || score;
+      dist = msg.dist || dist;
+      pranks = msg.pranks || pranks;
+      maxCombo = msg.maxCombo || maxCombo;
+      triggerGameOver(msg.reason || 'Both flyers wiped out!', true);
+    } else if (msg.type === 'revive' && netRole === 'client') {
+      player.downed = false; player.gas = 75; player.shit = 60; player.invulnTimer = 2.0;
+      playChime(); addFloatingText(player.x, player.y - 45, 'REVIVED! 🎉', '#4ade80', 26);
+    } else if (msg.type === 'clientState' && netRole === 'host') {
+      remote.targetY = Number(msg.y) || remote.y;
+      remote.vy = Number(msg.vy) || 0;
+      remote.angle = Number(msg.angle) || 0;
+      remote.face = msg.face || 'happy';
+      remote.thrust = !!msg.thrust;
+      remote.splat = !!msg.splat;
+      remote.downed = !!msg.downed;
+      remote.gas = Number(msg.gas) || 0;
+      remote.shit = Number(msg.shit) || 0;
+      remote.turboTimer = Number(msg.turboTimer) || 0;
+      remote.chiliTimer = Number(msg.chiliTimer) || 0;
+      remote.reliefTimer = Number(msg.reliefTimer) || 0;
+      remote.shield = !!msg.shield;
+      if (msg.splat && !remote.downed && msg.shit > 1) {
+        splats.push({
+          x: remote.x - 10, y: remote.y + 18,
+          vx: (Math.random() - 0.5) * 60 - 40, vy: 430,
+          r: 7, color: getShitHexById(remote.shitColor), life: 1.0, owner: 'client',
+        });
+      }
+      if (msg.thrust && !remote.downed) {
+        particles.push({
+          x: remote.x - 26, y: remote.y + 8, vx: -140, vy: 40, r: 9,
+          color: '#a3e635', life: 0.35, maxLife: 0.35, outline: true, shape: 'circle',
+        });
+      }
+      if (boss && !remote.downed && remote.turboTimer > 0 && Math.hypot(remote.x - boss.x, remote.y - boss.y) < boss.r + 36) {
+        damageBoss(0.9, 'TURBO!');
+      }
+    } else if (msg.type === 'snapshot' && netRole === 'client') {
+      score = Number(msg.score) || 0;
+      dist = Number(msg.dist) || 0;
+      pranks = Number(msg.pranks) || 0;
+      combo = Number(msg.combo) || 1;
+      maxCombo = Math.max(maxCombo, Number(msg.maxCombo) || 1);
+      comboTimer = Number(msg.comboTimer) || 0;
+      feverTimer = Number(msg.feverTimer) || 0;
+      currentBiomeIdx = Number(msg.biome) || 0;
+      speed = Number(msg.speed) || 290;
+      activeEvent = msg.event || null;
+      eventTimer = Number(msg.eventTimer) || 0;
+      if (Array.isArray(msg.missions)) runMissions = msg.missions;
+      if (msg.boss) {
+        boss = { ...msg.boss, x: msg.boss.x * W, y: msg.boss.y * GROUND_Y };
+      } else {
+        boss = null;
+      }
+      remote.targetY = msg.host.y;
+      remote.vy = msg.host.vy;
+      remote.angle = msg.host.angle;
+      remote.face = msg.host.face;
+      remote.downed = !!msg.host.downed;
+      remote.shield = !!msg.host.shield;
+      remote.turboTimer = msg.host.turboTimer || 0;
+      remote.chiliTimer = msg.host.chiliTimer || 0;
+      remote.reliefTimer = msg.host.reliefTimer || 0;
+      remote.thrust = !!msg.host.thrust;
+      pickups = (msg.pickups || []).map(p => ({ ...p, x: p.x * W, y: p.y * GROUND_Y }));
+      shops = (msg.shops || []).map(s => ({ ...s, x: s.x * W, y: s.y * GROUND_Y }));
+      hazards = (msg.hazards || []).map(h => ({ ...h, x: h.x * W, y: h.y * GROUND_Y }));
+      trampolines = (msg.tramps || []).map(t => ({ ...t, y: GROUND_Y - 8, x: t.x * W }));
+      npcs = (msg.npcs || []).map(n => ({ ...n, x: n.x * W, y: GROUND_Y + 32 }));
+      warningArrows = (msg.warns || []).map(w => ({ ...w, y: w.y * GROUND_Y }));
+    }
+  }
+
+  // =========================================================================
+  // GAME STATE, BOSSES, FEVER & MISSIONS
   // =========================================================================
   let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
   let score = 0;
   let dist = 0;
   let pranks = 0;
+  let shopsHit = 0;
+  let runBossesDefeated = 0;
   let runCoins = 0;
   let combo = 1;
   let maxCombo = 1;
   let comboTimer = 0;
   const COMBO_DURATION = 4.2;
+  let feverTimer = 0;
   let currentBiomeIdx = 0;
   let speed = 290;
   let scrollX = 0;
   let timeElapsed = 0;
   let screenShake = 0;
+
+  let activeEvent = null;
+  let eventTimer = 0;
+  let nextEventDist = 260;
+
+  // Mini-Boss state
+  let boss = null;
+  let nextBossDist = 500;
+  let bossIndex = 0;
+
+  let runMissions = [];
+  function generateMissions() {
+    const pool = [
+      { id: 'pranks', label: 'Splatter 6 NPCs', target: 6, get: () => pranks, reward: 35 },
+      { id: 'shops', label: 'Hit 2 Drive-Thrus', target: 2, get: () => shopsHit, reward: 40 },
+      { id: 'dist', label: 'Fly 350m', target: 350, get: () => Math.floor(dist), reward: 30 },
+      { id: 'combo', label: 'Reach x5 Combo', target: 5, get: () => maxCombo, reward: 40 },
+    ];
+    runMissions = pool.sort(() => Math.random() - 0.5).slice(0, 3).map(m => ({ ...m, done: false, cur: 0 }));
+  }
+  function checkMissions() {
+    for (const m of runMissions) {
+      m.cur = m.get ? m.get() : (m.cur || 0);
+      if (!m.done && m.cur >= m.target) {
+        m.done = true;
+        runCoins += m.reward;
+        addFloatingText(W / 2, H * 0.34, `MISSION DONE! +${m.reward}🪙`, '#4ade80', 22);
+        playChime();
+      }
+    }
+  }
 
   const player = {
     x: 150, y: 200, vy: 0, r: 28,
@@ -770,6 +1303,7 @@
     shield: false, invulnTimer: 0,
     angle: 0, face: 'happy',
     wasSplattingBig: false,
+    downed: false,
   };
 
   let particles = [];
@@ -782,6 +1316,7 @@
   let npcs = [];
   let shockwaves = [];
   let splats = [];
+  let groundStains = [];
   let bgClouds = [];
   let stars = [];
 
@@ -798,6 +1333,7 @@
   // UI REFERENCES
   // =========================================================================
   const hud = document.getElementById('hud');
+  const hudModeBadge = document.getElementById('hudModeBadge');
   const startScreen = document.getElementById('startScreen');
   const pauseScreen = document.getElementById('pauseScreen');
   const gameOverScreen = document.getElementById('gameOverScreen');
@@ -809,36 +1345,35 @@
   const hudDist = document.getElementById('hudDist');
   const hudPranks = document.getElementById('hudPranks');
   const hudBiome = document.getElementById('hudBiome');
+  const hudEvent = document.getElementById('hudEvent');
+  const hudFever = document.getElementById('hudFever');
   const hudBest = document.getElementById('hudBest');
   const hudGasPct = document.getElementById('hudGasPct');
   const hudGasBar = document.getElementById('hudGasBar');
   const hudShitPct = document.getElementById('hudShitPct');
   const hudShitBar = document.getElementById('hudShitBar');
+  const hudHeavyTag = document.getElementById('hudHeavyTag');
   const hudTurboPct = document.getElementById('hudTurboPct');
   const hudTurboBar = document.getElementById('hudTurboBar');
   const comboWrap = document.getElementById('comboWrap');
   const hudCombo = document.getElementById('hudCombo');
   const hudComboBar = document.getElementById('hudComboBar');
   const powerupBadges = document.getElementById('powerupBadges');
+  const hudMissions = document.getElementById('hudMissions');
+  const coopDownBanner = document.getElementById('coopDownBanner');
+  const bossHud = document.getElementById('bossHud');
+  const bossNameEl = document.getElementById('bossName');
+  const bossHpText = document.getElementById('bossHpText');
+  const bossHpBar = document.getElementById('bossHpBar');
 
   function initBackground() {
     bgClouds = [];
     for (let i = 0; i < 8; i++) {
-      bgClouds.push({
-        x: Math.random() * W,
-        y: 40 + Math.random() * (GROUND_Y * 0.5),
-        s: 0.6 + Math.random() * 0.8,
-        speed: 18 + Math.random() * 25,
-      });
+      bgClouds.push({ x: Math.random() * W, y: 40 + Math.random() * (GROUND_Y * 0.45), s: 0.6 + Math.random() * 0.8, speed: 22 + Math.random() * 28 });
     }
     stars = [];
     for (let i = 0; i < 60; i++) {
-      stars.push({
-        x: Math.random() * W,
-        y: Math.random() * (GROUND_Y - 20),
-        r: 1 + Math.random() * 2.2,
-        tw: Math.random() * Math.PI * 2,
-      });
+      stars.push({ x: Math.random() * W, y: Math.random() * (GROUND_Y - 20), r: 1 + Math.random() * 2.2, tw: Math.random() * Math.PI * 2 });
     }
   }
   initBackground();
@@ -847,110 +1382,130 @@
   const biomeSelectEl = document.getElementById('biomeSelect');
   BIOMES.forEach((b, idx) => {
     const btn = document.createElement('button');
-    btn.dataset.biome = idx;
     btn.className = `doodle-pill px-2.5 py-1 text-xs font-bold text-zinc-900 cursor-pointer ${idx === startingBiome ? b.badgeClass + ' ring-2 ring-zinc-900' : 'bg-white'}`;
     btn.textContent = `${b.icon} ${b.name}`;
     btn.onclick = () => {
-      startingBiome = idx;
-      currentBiomeIdx = idx;
-      refreshBiomeButtons();
+      startingBiome = idx; currentBiomeIdx = idx;
+      biomeSelectEl.querySelectorAll('button').forEach((el, i) => {
+        el.className = `doodle-pill px-2.5 py-1 text-xs font-bold text-zinc-900 cursor-pointer ${i === startingBiome ? BIOMES[i].badgeClass + ' ring-2 ring-zinc-900' : 'bg-white'}`;
+      });
     };
     biomeSelectEl.appendChild(btn);
   });
 
-  function refreshBiomeButtons() {
-    biomeSelectEl.querySelectorAll('button').forEach((btn, idx) => {
-      btn.className = `doodle-pill px-2.5 py-1 text-xs font-bold text-zinc-900 cursor-pointer ${idx === startingBiome ? BIOMES[idx].badgeClass + ' ring-2 ring-zinc-900' : 'bg-white'}`;
-    });
-  }
-
   function renderLeaderboard(containerEl) {
     const list = saveData.leaderboard.slice(0, 5);
-    if (list.length === 0) {
+    if (!list.length) {
       containerEl.innerHTML = `<div class="text-zinc-500 text-center py-1">No scores yet. Be the first legend!</div>`;
       return;
     }
     containerEl.innerHTML = list.map((entry, idx) => {
       const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
-      return `
-        <div class="flex items-center justify-between bg-white/80 rounded-lg px-2 py-1 border border-zinc-300">
-          <span class="font-bold text-zinc-900 truncate">${medal} ${entry.name}</span>
-          <span class="font-bold text-amber-700">${Number(entry.score).toLocaleString()} <span class="text-zinc-500 font-normal">(${entry.dist}m)</span></span>
-        </div>
-      `;
+      return `<div class="flex items-center justify-between bg-white/80 rounded-lg px-2 py-1 border border-zinc-300">
+        <span class="font-bold text-zinc-900 truncate">${medal} ${entry.name}</span>
+        <span class="font-bold text-amber-700">${Number(entry.score).toLocaleString()} <span class="text-zinc-500 font-normal">(${entry.dist}m)</span></span>
+      </div>`;
     }).join('');
   }
 
   function refreshStartUI() {
+    checkAndAwardBadges();
     playerNameInput.value = saveData.playerName;
     document.getElementById('startCoins').textContent = saveData.coins.toLocaleString();
+    document.getElementById('labCoins').textContent = saveData.coins.toLocaleString();
     document.getElementById('shopCoins').textContent = saveData.coins.toLocaleString();
+    document.getElementById('startBadgeCount').textContent = `${saveData.badges.length}/${BADGES.length}`;
+    document.getElementById('badgePanelProgress').textContent = `${saveData.badges.length} / ${BADGES.length} Unlocked`;
     document.getElementById('startBestScore').textContent = Math.floor(saveData.bestScore).toLocaleString();
     document.getElementById('startTotalPranks').textContent = saveData.totalPranks;
+    document.getElementById('startBossKills').textContent = saveData.bossKills;
     document.getElementById('startBestDist').textContent = Math.floor(saveData.bestDist) + 'm';
     hudBest.textContent = Math.floor(saveData.bestScore).toLocaleString();
 
-    // Skins grid
+    // Upgrades Lab
+    const upGrid = document.getElementById('upgradeGrid');
+    upGrid.innerHTML = '';
+    UPGRADES.forEach(up => {
+      const lvl = saveData.upgrades[up.id] || 0;
+      const isMax = lvl >= 5;
+      const cost = getUpgradeCost(up, lvl);
+      const canBuy = !isMax && saveData.coins >= cost;
+      const card = document.createElement('div');
+      card.className = 'bg-white border-2 border-zinc-900 rounded-xl p-2.5 flex items-center justify-between gap-2';
+      card.innerHTML = `
+        <div class="leading-tight">
+          <div class="text-xs font-bold text-zinc-900">${up.icon} ${up.name} <span class="text-emerald-700">Lv.${lvl}/5</span></div>
+          <div class="text-[10px] text-zinc-600">${up.desc}</div>
+          <div class="flex gap-1 mt-1">${[0,1,2,3,4].map(i => `<span class="w-4 h-1.5 rounded-full ${i < lvl ? 'bg-emerald-500' : 'bg-zinc-200'}"></span>`).join('')}</div>
+        </div>
+        <button class="doodle-btn shrink-0 px-3 py-1.5 text-[11px] font-bold ${isMax ? 'bg-zinc-200 text-zinc-600' : canBuy ? 'bg-lime-400 hover:bg-lime-300 text-zinc-900' : 'bg-zinc-100 text-zinc-400'}">
+          ${isMax ? 'MAX' : `🪙 ${cost}`}
+        </button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (!canBuy) return;
+        saveData.coins -= cost;
+        saveData.upgrades[up.id] = lvl + 1;
+        persistSave();
+        playCashRegister();
+        refreshStartUI();
+      };
+      upGrid.appendChild(card);
+    });
+
+    // Badges Grid
+    const bGrid = document.getElementById('badgeGrid');
+    bGrid.innerHTML = BADGES.map(b => {
+      const unlocked = saveData.badges.includes(b.id);
+      return `<div class="p-2 rounded-xl border-2 border-zinc-900 text-center ${unlocked ? 'bg-yellow-200' : 'bg-zinc-200 opacity-70'}">
+        <div class="text-xl mb-0.5">${unlocked ? b.icon : '🔒'}</div>
+        <div class="text-[11px] font-bold text-zinc-900">${b.name}</div>
+        <div class="text-[9px] text-zinc-700">${b.desc}</div>
+      </div>`;
+    }).join('');
+
+    // Skins Grid
     const grid = document.getElementById('skinGrid');
     grid.innerHTML = '';
     SKINS.forEach(sk => {
       const unlocked = sk.unlocked(saveData);
       const selected = saveData.selectedSkin === sk.id;
       const btn = document.createElement('button');
-      btn.className = `p-2 rounded-xl border-2 border-zinc-900 text-center transition ${
-        selected ? 'bg-lime-300 ring-2 ring-zinc-900' : unlocked ? 'bg-white hover:bg-amber-100' : 'bg-zinc-200 opacity-75'
-      }`;
-      btn.innerHTML = `
-        <div class="text-xl mb-0.5">${unlocked ? sk.icon : '🔒'}</div>
-        <div class="text-[11px] font-bold text-zinc-900">${sk.name}</div>
-        <div class="text-[9px] text-zinc-600">${unlocked ? (selected ? 'EQUIPPED' : sk.desc) : sk.reqText}</div>
-      `;
-      btn.onclick = () => {
-        if (!unlocked) return;
-        saveData.selectedSkin = sk.id;
-        persistSave();
-        playChime();
-        refreshStartUI();
-      };
+      btn.className = `p-2 rounded-xl border-2 border-zinc-900 text-center transition ${selected ? 'bg-lime-300 ring-2 ring-zinc-900' : unlocked ? 'bg-white hover:bg-amber-100' : 'bg-zinc-200 opacity-75'}`;
+      btn.innerHTML = `<div class="text-xl mb-0.5">${unlocked ? sk.icon : '🔒'}</div><div class="text-[11px] font-bold text-zinc-900">${sk.name}</div><div class="text-[9px] text-zinc-600">${unlocked ? (selected ? 'EQUIPPED' : sk.desc) : sk.reqText}</div>`;
+      btn.onclick = () => { if (!unlocked) return; saveData.selectedSkin = sk.id; persistSave(); playChime(); refreshStartUI(); };
       grid.appendChild(btn);
     });
 
-    // Shit colors grid
+    // Trails Grid
+    const trGrid = document.getElementById('trailGrid');
+    trGrid.innerHTML = '';
+    TRAILS.forEach(tr => {
+      const owned = saveData.ownedTrails.includes(tr.id);
+      const selected = saveData.selectedTrail === tr.id;
+      const btn = document.createElement('button');
+      btn.className = `p-2 rounded-xl border-2 border-zinc-900 text-center transition ${selected ? 'bg-lime-300 ring-2 ring-zinc-900' : owned ? 'bg-white hover:bg-amber-100' : 'bg-zinc-100 hover:bg-yellow-100'}`;
+      btn.innerHTML = `<div class="text-lg mb-0.5">${tr.icon}</div><div class="text-[11px] font-bold text-zinc-900">${tr.name}</div><div class="text-[9px] font-bold ${owned ? 'text-emerald-700' : 'text-amber-700'}">${selected ? 'EQUIPPED' : owned ? 'OWNED' : `🪙 ${tr.cost}`}</div>`;
+      btn.onclick = () => {
+        if (owned) { saveData.selectedTrail = tr.id; persistSave(); playChime(); refreshStartUI(); }
+        else if (saveData.coins >= tr.cost) { saveData.coins -= tr.cost; saveData.ownedTrails.push(tr.id); saveData.selectedTrail = tr.id; persistSave(); playCashRegister(); refreshStartUI(); }
+      };
+      trGrid.appendChild(btn);
+    });
+
+    // Shit Colors Grid
     const scGrid = document.getElementById('shitColorGrid');
     scGrid.innerHTML = '';
     SHIT_COLORS.forEach(sc => {
       const owned = saveData.ownedShitColors.includes(sc.id);
       const selected = saveData.selectedShitColor === sc.id;
-      const swatch = sc.hex === 'rainbow'
-        ? 'background: linear-gradient(90deg,#ef4444,#facc15,#4ade80,#38bdf8,#a855f7);'
-        : `background: ${sc.hex};`;
+      const swatch = sc.hex === 'rainbow' ? 'background: linear-gradient(90deg,#ef4444,#facc15,#4ade80,#38bdf8,#a855f7);' : `background: ${sc.hex};`;
       const btn = document.createElement('button');
-      btn.className = `p-2 rounded-xl border-2 border-zinc-900 flex items-center gap-2 text-left transition ${
-        selected ? 'bg-lime-300 ring-2 ring-zinc-900' : owned ? 'bg-white hover:bg-amber-100' : 'bg-zinc-100 hover:bg-yellow-100'
-      }`;
-      btn.innerHTML = `
-        <span class="w-6 h-6 rounded-full border-2 border-zinc-900 shrink-0" style="${swatch}"></span>
-        <div class="leading-tight">
-          <div class="text-[11px] font-bold text-zinc-900">${sc.icon} ${sc.name}</div>
-          <div class="text-[9px] font-bold ${owned ? 'text-emerald-700' : 'text-amber-700'}">
-            ${selected ? 'EQUIPPED' : owned ? 'OWNED' : `🪙 ${sc.cost}`}
-          </div>
-        </div>
-      `;
+      btn.className = `p-2 rounded-xl border-2 border-zinc-900 flex items-center gap-2 text-left transition ${selected ? 'bg-lime-300 ring-2 ring-zinc-900' : owned ? 'bg-white hover:bg-amber-100' : 'bg-zinc-100 hover:bg-yellow-100'}`;
+      btn.innerHTML = `<span class="w-6 h-6 rounded-full border-2 border-zinc-900 shrink-0" style="${swatch}"></span><div class="leading-tight"><div class="text-[11px] font-bold text-zinc-900">${sc.icon} ${sc.name}</div><div class="text-[9px] font-bold ${owned ? 'text-emerald-700' : 'text-amber-700'}">${selected ? 'EQUIPPED' : owned ? 'OWNED' : `🪙 ${sc.cost}`}</div></div>`;
       btn.onclick = () => {
-        if (owned) {
-          saveData.selectedShitColor = sc.id;
-          persistSave();
-          playChime();
-          refreshStartUI();
-        } else if (saveData.coins >= sc.cost) {
-          saveData.coins -= sc.cost;
-          saveData.ownedShitColors.push(sc.id);
-          saveData.selectedShitColor = sc.id;
-          persistSave();
-          playCashRegister();
-          refreshStartUI();
-        }
+        if (owned) { saveData.selectedShitColor = sc.id; persistSave(); playChime(); refreshStartUI(); }
+        else if (saveData.coins >= sc.cost) { saveData.coins -= sc.cost; saveData.ownedShitColors.push(sc.id); saveData.selectedShitColor = sc.id; persistSave(); playCashRegister(); refreshStartUI(); }
       };
       scGrid.appendChild(btn);
     });
@@ -960,129 +1515,202 @@
   refreshStartUI();
 
   playerNameInput.addEventListener('input', () => {
-    const val = playerNameInput.value.trim();
-    saveData.playerName = val || 'Doodle Hero';
+    saveData.playerName = playerNameInput.value.trim() || 'Doodle Hero';
     persistSave();
   });
 
-  document.getElementById('shopToggleBtn').onclick = () => {
-    document.getElementById('shopPanel').classList.toggle('hidden');
-    document.getElementById('lbPanel').classList.add('hidden');
+  function togglePanel(panelId) {
+    ['labPanel', 'shopPanel', 'badgePanel', 'lbPanel'].forEach(id => {
+      const el = document.getElementById(id);
+      if (id === panelId) el.classList.toggle('hidden');
+      else el.classList.add('hidden');
+    });
+  }
+  document.getElementById('labToggleBtn').onclick = () => togglePanel('labPanel');
+  document.getElementById('shopToggleBtn').onclick = () => togglePanel('shopPanel');
+  document.getElementById('badgeToggleBtn').onclick = () => togglePanel('badgePanel');
+  document.getElementById('lbToggleBtn').onclick = () => togglePanel('lbPanel');
+
+  document.getElementById('createRoomBtn').onclick = () => { ensureAudio(); createCoopRoom(); };
+  document.getElementById('joinRoomBtn').onclick = () => { ensureAudio(); joinCoopRoom(); };
+  document.getElementById('copyRoomCodeBtn').onclick = () => {
+    copyTextSafe(roomCode, () => {
+      document.getElementById('copyRoomCodeBtn').textContent = '✅ Copied!';
+      setTimeout(() => { document.getElementById('copyRoomCodeBtn').textContent = '📋 Copy'; }, 1500);
+    });
   };
-  document.getElementById('lbToggleBtn').onclick = () => {
-    document.getElementById('lbPanel').classList.toggle('hidden');
-    document.getElementById('shopPanel').classList.add('hidden');
+  document.getElementById('startCoopBtn').onclick = () => {
+    if (netRole === 'host' && remote.connected) {
+      sendNet({ type: 'start', biome: startingBiome });
+      startGame(true);
+    }
+  };
+
+  const saveStatus = document.getElementById('saveStatus');
+  document.getElementById('exportSaveBtn').onclick = () => {
+    copyTextSafe(JSON.stringify(saveData), ok => {
+      saveStatus.textContent = ok ? 'Copied save JSON to clipboard!' : 'Save JSON opened.';
+    });
+  };
+  document.getElementById('importSaveBtn').onclick = () => {
+    showModal({
+      title: 'Import Save JSON',
+      message: 'Paste your exported save JSON below:',
+      showInput: true, showCancel: true,
+      onOk: raw => {
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          const def = defaultSave();
+          saveData = {
+            ...def,
+            playerName: String(parsed.playerName || def.playerName).slice(0, 16),
+            bestScore: Number(parsed.bestScore) || 0,
+            totalPranks: Number(parsed.totalPranks) || 0,
+            totalShops: Number(parsed.totalShops) || 0,
+            bossKills: Number(parsed.bossKills) || 0,
+            coopRuns: Number(parsed.coopRuns) || 0,
+            feverCount: Number(parsed.feverCount) || 0,
+            totalCoinsEarned: Number(parsed.totalCoinsEarned) || 0,
+            bestDist: Number(parsed.bestDist) || 0,
+            coins: Number(parsed.coins) || 0,
+            selectedSkin: SKINS.some(s => s.id === parsed.selectedSkin) ? parsed.selectedSkin : 'classic',
+            selectedTrail: TRAILS.some(t => t.id === parsed.selectedTrail) ? parsed.selectedTrail : 'gas',
+            ownedTrails: Array.isArray(parsed.ownedTrails) && parsed.ownedTrails.length ? parsed.ownedTrails : ['gas'],
+            selectedShitColor: SHIT_COLORS.some(c => c.id === parsed.selectedShitColor) ? parsed.selectedShitColor : 'brown',
+            ownedShitColors: Array.isArray(parsed.ownedShitColors) && parsed.ownedShitColors.length ? parsed.ownedShitColors : ['brown'],
+            upgrades: { ...defaultUpgrades(), ...(parsed.upgrades || {}) },
+            badges: Array.isArray(parsed.badges) ? parsed.badges : [],
+            leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard.slice(0, 5) : [],
+          };
+          persistSave(); refreshStartUI(); playChime();
+          saveStatus.textContent = 'Save imported!';
+        } catch (e) {
+          saveStatus.textContent = 'Invalid save JSON.';
+        }
+      }
+    });
+  };
+  document.getElementById('resetSaveBtn').onclick = () => {
+    showModal({
+      title: 'Reset Save?',
+      message: 'This will erase all coins, upgrades, badges, skins, trails, and Top 5 scores.',
+      showCancel: true,
+      onOk: () => { saveData = defaultSave(); persistSave(); refreshStartUI(); saveStatus.textContent = 'Save reset.'; }
+    });
   };
 
   // =========================================================================
   // START / PAUSE / GAME OVER
   // =========================================================================
-  function startGame() {
-    ensureAudio();
+  function startGame(isCoop = false) {
+    ensureAudio(); stopSpeech();
+    if (!isCoop && netRole !== 'solo') disconnectCoop();
     saveData.playerName = playerNameInput.value.trim() || 'Doodle Hero';
     persistSave();
 
     gameState = 'playing';
-    score = 0;
-    dist = 0;
-    pranks = 0;
-    runCoins = 0;
-    combo = 1;
-    maxCombo = 1;
-    comboTimer = 0;
+    score = 0; dist = 0; pranks = 0; shopsHit = 0; runBossesDefeated = 0; runCoins = 0;
+    combo = 1; maxCombo = 1; comboTimer = 0; feverTimer = 0;
     currentBiomeIdx = startingBiome;
-    speed = 290;
-    scrollX = 0;
-    timeElapsed = 0;
-    screenShake = 0;
+    activeEvent = null; eventTimer = 0; nextEventDist = 260;
+    boss = null; nextBossDist = 500; bossIndex = 0;
+    speed = 290; scrollX = 0; timeElapsed = 0; screenShake = 0;
+    generateMissions();
 
-    player.x = Math.min(180, W * 0.22);
+    const shieldChance = (saveData.upgrades.shieldCap || 0) * 0.16;
+    player.x = netRole === 'client' ? Math.min(230, W * 0.28) : Math.min(160, W * 0.2);
     player.y = Math.min(220, GROUND_Y * 0.45);
-    player.vy = -80;
-    player.gas = 100;
-    player.shit = 60;
-    player.turbo = 35;
-    player.turboTimer = 0;
-    player.chiliTimer = 0;
-    player.magnetTimer = 0;
-    player.reliefTimer = 0;
-    player.hurtTimer = 0;
-    player.shield = false;
+    player.vy = -80; player.gas = 100; player.shit = 60; player.turbo = 35;
+    player.turboTimer = 0; player.chiliTimer = 0; player.magnetTimer = 0;
+    player.reliefTimer = 0; player.hurtTimer = 0;
+    player.shield = Math.random() < shieldChance;
     player.invulnTimer = 0.8;
-    player.angle = 0;
-    player.face = 'happy';
-    player.wasSplattingBig = false;
+    player.angle = 0; player.face = 'happy'; player.wasSplattingBig = false; player.downed = false;
 
-    particles = [];
-    floatingTexts = [];
-    pickups = [];
-    shops = [];
-    hazards = [];
-    warningArrows = [];
-    trampolines = [];
-    npcs = [];
-    shockwaves = [];
-    splats = [];
+    remote.x = netRole === 'host' ? Math.min(230, W * 0.28) : Math.min(160, W * 0.2);
+    remote.y = Math.min(200, GROUND_Y * 0.42);
+    remote.targetY = remote.y; remote.downed = false;
 
-    pickupTimer = 0.4;
-    shopTimer = 9.0;
-    hazardTimer = 1.8;
-    droneTimer = 5.0;
-    trampTimer = 4.2;
-    npcTimer = 0.25;
+    particles = []; floatingTexts = []; pickups = []; shops = [];
+    hazards = []; warningArrows = []; trampolines = []; npcs = [];
+    shockwaves = []; splats = []; groundStains = [];
+    pickupTimer = 0.4; shopTimer = 9.0; hazardTimer = 1.8;
+    droneTimer = 5.0; trampTimer = 4.2; npcTimer = 0.25;
 
-    for (let i = 0; i < 4; i++) spawnNPC(W * 0.28 + i * 240);
+    if (netRole !== 'client') {
+      for (let i = 0; i < 4; i++) spawnNPC(W * 0.28 + i * 240);
+    }
 
     hudName.textContent = saveData.playerName;
+    hudModeBadge.textContent = netRole === 'host' ? `👑 HOST ${roomCode}` : netRole === 'client' ? `🤝 P2 ${roomCode}` : '🎮 SOLO';
+    hudModeBadge.className = `doodle-pill px-2 py-0.5 text-[11px] font-bold text-zinc-900 ${netRole === 'solo' ? 'bg-indigo-200' : 'bg-lime-300'}`;
+
     startScreen.classList.add('hidden');
-    pauseScreen.classList.add('hidden');
-    pauseScreen.classList.remove('flex');
-    gameOverScreen.classList.add('hidden');
-    gameOverScreen.classList.remove('flex');
-    hud.classList.remove('hidden');
-    hud.classList.add('flex');
+    pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex');
+    gameOverScreen.classList.add('hidden'); gameOverScreen.classList.remove('flex');
+    hud.classList.remove('hidden'); hud.classList.add('flex');
+    coopDownBanner.classList.add('hidden');
+    bossHud.classList.add('hidden');
   }
 
   function togglePause() {
+    if (netRole !== 'solo') {
+      showModal({
+        title: 'Leave Co-Op Match?',
+        message: 'You are in an online co-op game. Leave and return to menu?',
+        showCancel: true,
+        onOk: () => { disconnectCoop(); goToMenu(); }
+      });
+      return;
+    }
     if (gameState === 'playing') {
-      gameState = 'paused';
-      pauseScreen.classList.remove('hidden');
-      pauseScreen.classList.add('flex');
+      gameState = 'paused'; stopSpeech(); resetInputs();
+      pauseScreen.classList.remove('hidden'); pauseScreen.classList.add('flex');
     } else if (gameState === 'paused') {
       gameState = 'playing';
-      pauseScreen.classList.add('hidden');
-      pauseScreen.classList.remove('flex');
+      pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex');
     }
   }
 
-  function triggerGameOver(reason) {
+  function triggerGameOver(reason, fromNet = false) {
     if (gameState === 'gameover') return;
     gameState = 'gameover';
-    input.thrust = false;
-    input.splat = false;
-    player.face = 'dizzy';
-    screenShake = 14;
+    stopSpeech(); resetInputs();
+    player.face = 'dizzy'; screenShake = 14;
     playThunder();
 
-    const prevUnlocked = SKINS.filter(s => s.unlocked(saveData)).map(s => s.id);
+    if (netRole === 'host' && !fromNet) {
+      sendNet({ type: 'gameover', reason, score: Math.floor(score), dist: Math.floor(dist), pranks, maxCombo });
+    }
+
+    const prevSkins = SKINS.filter(s => s.unlocked(saveData)).map(s => s.id);
     if (score > saveData.bestScore) saveData.bestScore = Math.floor(score);
     if (dist > saveData.bestDist) saveData.bestDist = Math.floor(dist);
     saveData.totalPranks += pranks;
+    saveData.totalShops += shopsHit;
+    saveData.bossKills += runBossesDefeated;
+    if (netRole !== 'solo') saveData.coopRuns += 1;
     saveData.coins += runCoins;
+    saveData.totalCoinsEarned += runCoins;
 
-    // Update Top 5 Leaderboard
     saveData.leaderboard.push({
-      name: saveData.playerName,
+      name: netRole !== 'solo' ? `${saveData.playerName} + ${remote.name}` : saveData.playerName,
       score: Math.floor(score),
       dist: Math.floor(dist),
     });
     saveData.leaderboard.sort((a, b) => b.score - a.score);
     saveData.leaderboard = saveData.leaderboard.slice(0, 5);
+    const newBadges = checkAndAwardBadges();
     persistSave();
 
-    const newlyUnlocked = SKINS.filter(s => !prevUnlocked.includes(s.id) && s.unlocked(saveData));
+    const newSkins = SKINS.filter(s => !prevSkins.includes(s.id) && s.unlocked(saveData));
+    const unlockedNames = [
+      ...newSkins.map(s => `${s.icon} ${s.name}`),
+      ...newBadges.map(b => `${b.icon} ${b.name} Badge`),
+    ];
 
-    document.getElementById('goPlayerTag').textContent = `🧑 ${saveData.playerName}`;
+    document.getElementById('goPlayerTag').textContent = netRole !== 'solo' ? `🤝 ${saveData.playerName} + ${remote.name}` : `🧑 ${saveData.playerName}`;
     document.getElementById('gameOverReason').textContent = reason;
     document.getElementById('goScore').textContent = Math.floor(score).toLocaleString();
     document.getElementById('goBest').textContent = Math.floor(saveData.bestScore).toLocaleString();
@@ -1090,36 +1718,45 @@
     document.getElementById('goCoins').textContent = runCoins;
     document.getElementById('goDist').textContent = Math.floor(dist) + 'm';
     document.getElementById('goMaxCombo').textContent = 'x' + maxCombo;
+    document.getElementById('goBosses').textContent = runBossesDefeated;
+
+    document.getElementById('goMissions').innerHTML =
+      `<div class="font-bold text-zinc-800 mb-1">🎯 Run Missions</div>` +
+      runMissions.map(m => `<div class="flex justify-between ${m.done ? 'text-emerald-700 font-bold' : 'text-zinc-600'}"><span>${m.done ? '✅' : '⬜'} ${m.label}</span><span>+${m.reward}🪙</span></div>`).join('');
 
     const unlockBox = document.getElementById('goUnlockBox');
-    if (newlyUnlocked.length > 0) {
-      document.getElementById('goUnlockName').textContent = newlyUnlocked.map(s => `${s.icon} ${s.name}`).join(', ');
-      unlockBox.classList.remove('hidden');
-      playChime();
-    } else {
-      unlockBox.classList.add('hidden');
-    }
+    if (unlockedNames.length > 0) {
+      document.getElementById('goUnlockName').textContent = unlockedNames.join(', ');
+      unlockBox.classList.remove('hidden'); playChime();
+    } else unlockBox.classList.add('hidden');
 
     renderLeaderboard(document.getElementById('goLbList'));
-
-    hud.classList.add('hidden');
-    hud.classList.remove('flex');
-    gameOverScreen.classList.remove('hidden');
-    gameOverScreen.classList.add('flex');
+    hud.classList.add('hidden'); hud.classList.remove('flex');
+    gameOverScreen.classList.remove('hidden'); gameOverScreen.classList.add('flex');
     refreshStartUI();
   }
 
-  document.getElementById('playBtn').onclick = startGame;
-  document.getElementById('restartBtn').onclick = startGame;
-  document.getElementById('pauseRestartBtn').onclick = startGame;
+  document.getElementById('copyRunBtn').onclick = () => {
+    const biome = BIOMES[currentBiomeIdx];
+    const card = `💨 Let Me Shit v3 ${netRole !== 'solo' ? 'Co-Op' : ''} — ${Math.floor(score).toLocaleString()} pts | ${Math.floor(dist)}m | 💩 ${pranks} | 👑 ${runBossesDefeated} bosses | 🔥 x${maxCombo} | ${biome.icon} ${biome.name}`;
+    copyTextSafe(card, ok => { if (ok) document.getElementById('copyRunBtn').textContent = '✅ Copied!'; });
+  };
+
+  document.getElementById('playBtn').onclick = () => startGame(false);
+  document.getElementById('restartBtn').onclick = () => {
+    if (netRole === 'host' && remote.connected) { sendNet({ type: 'start', biome: startingBiome }); startGame(true); }
+    else if (netRole === 'client') goToMenu();
+    else startGame(false);
+  };
+  document.getElementById('pauseRestartBtn').onclick = () => startGame(false);
   document.getElementById('resumeBtn').onclick = togglePause;
   document.getElementById('pauseBtn').onclick = togglePause;
   document.getElementById('muteBtn').onclick = () => {
-    muted = !muted;
+    muted = !muted; if (muted) stopSpeech();
     document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
   };
   const goToMenu = () => {
-    gameState = 'menu';
+    gameState = 'menu'; stopSpeech(); resetInputs();
     pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex');
     gameOverScreen.classList.add('hidden'); gameOverScreen.classList.remove('flex');
     hud.classList.add('hidden'); hud.classList.remove('flex');
@@ -1130,43 +1767,55 @@
   document.getElementById('goMenuBtn').onclick = goToMenu;
 
   // =========================================================================
-  // SPECIAL ABILITIES & CONTROLS
+  // CONTROLS (With Blur / PointerCancel Guards)
   // =========================================================================
+  function resetInputs() { input.thrust = false; input.splat = false; }
+
   function activateTurbo() {
-    if (gameState !== 'playing') return;
+    if (gameState !== 'playing' || player.downed) return;
     if (player.turbo >= 100 && player.turboTimer <= 0) {
       player.turbo = 0;
-      player.turboTimer = 2.6;
-      player.invulnTimer = Math.max(player.invulnTimer, 2.8);
+      const bonusDur = (saveData.upgrades.turboThruster || 0) * 0.45;
+      player.turboTimer = 2.6 + bonusDur;
+      player.invulnTimer = Math.max(player.invulnTimer, player.turboTimer + 0.25);
       player.gas = Math.min(100, player.gas + 35);
       screenShake = 12;
       playTurbo();
       addFloatingText(player.x, player.y - 45, 'TURBO FART!!', '#facc15', 26);
-      hazards = hazards.filter(h => {
-        if (Math.hypot(h.x - player.x, h.y - player.y) < 340) {
-          spawnBurst(h.x, h.y, '#fb923c', 12);
-          addScore(40, h.x, h.y);
-          return false;
+      if (netRole !== 'client') {
+        hazards = hazards.filter(h => {
+          if (Math.hypot(h.x - player.x, h.y - player.y) < 340) {
+            spawnBurst(h.x, h.y, '#fb923c', 12); addScore(40, h.x, h.y); return false;
+          }
+          return true;
+        });
+        if (boss && Math.hypot(boss.x - player.x, boss.y - player.y) < 300) {
+          damageBoss(28, 'TURBO BLAST!');
         }
-        return true;
-      });
+      }
     } else if (player.turbo < 100) {
       addFloatingText(player.x, player.y - 36, 'NEED 100% TURBO!', '#f87171', 15);
     }
   }
 
-  document.getElementById('btnTurbo').addEventListener('pointerdown', e => { e.stopPropagation(); activateTurbo(); });
+  document.getElementById('btnTurbo').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); ensureAudio(); activateTurbo(); });
   const btnSplat = document.getElementById('btnSplat');
-  btnSplat.addEventListener('pointerdown', e => { e.stopPropagation(); if (gameState === 'playing') input.splat = true; });
+  btnSplat.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); ensureAudio(); if (gameState === 'playing') input.splat = true; });
   btnSplat.addEventListener('pointerup', e => { e.stopPropagation(); input.splat = false; });
   btnSplat.addEventListener('pointerleave', () => { input.splat = false; });
   btnSplat.addEventListener('pointercancel', () => { input.splat = false; });
 
+  const btnFly = document.getElementById('btnFly');
+  btnFly.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); ensureAudio(); if (gameState === 'playing') input.thrust = true; });
+  btnFly.addEventListener('pointerup', e => { e.stopPropagation(); input.thrust = false; });
+  btnFly.addEventListener('pointerleave', () => { input.thrust = false; });
+  btnFly.addEventListener('pointercancel', () => { input.thrust = false; });
+
   window.addEventListener('keydown', e => {
-    if (document.activeElement === playerNameInput) return;
+    if (document.activeElement === playerNameInput || document.activeElement === document.getElementById('joinCodeInput')) return;
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
-      if (gameState === 'menu') { startGame(); return; }
+      if (gameState === 'menu' && netRole === 'solo') { startGame(false); return; }
       input.thrust = true;
     } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
       e.preventDefault(); activateTurbo();
@@ -1181,26 +1830,47 @@
     if (e.code === 'KeyQ' || e.code === 'KeyS' || e.code === 'ArrowDown') input.splat = false;
   });
 
-  canvas.addEventListener('pointerdown', () => {
-    if (gameState === 'playing') { ensureAudio(); input.thrust = true; }
+  canvas.addEventListener('pointerdown', () => { if (gameState === 'playing') { ensureAudio(); input.thrust = true; } });
+  window.addEventListener('pointerup', resetInputs);
+  window.addEventListener('pointercancel', resetInputs);
+  window.addEventListener('blur', resetInputs);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      resetInputs();
+      if (gameState === 'playing' && netRole === 'solo') togglePause();
+    }
   });
-  window.addEventListener('pointerup', () => { input.thrust = false; });
-  window.addEventListener('pointercancel', () => { input.thrust = false; });
+  window.addEventListener('pagehide', () => { stopSpeech(); persistSave(); resetInputs(); });
 
   // =========================================================================
   // HELPERS
   // =========================================================================
   function addScore(base, x, y, label = '') {
-    const pts = Math.round(base * combo);
+    const feverMul = feverTimer > 0 ? 1.5 : 1;
+    const pts = Math.round(base * combo * feverMul);
     score += pts;
     const text = label || (combo > 1 ? `+${pts} x${combo}!` : `+${pts}`);
-    const col = combo >= 4 ? '#f472b6' : combo >= 2 ? '#fde047' : '#ffffff';
+    const col = feverTimer > 0 ? '#fde047' : combo >= 4 ? '#f472b6' : combo >= 2 ? '#fde047' : '#ffffff';
     addFloatingText(x, y, text, col, Math.min(24, 16 + combo * 1.4));
+  }
+  function addCoins(amount) {
+    const bonus = Math.floor(amount * (feverTimer > 0 ? 2 : 1) + (saveData.upgrades.coinMagnet || 0) * 0.5);
+    runCoins += Math.max(1, bonus);
   }
   function bumpCombo() {
     combo = Math.min(12, combo + 1);
     if (combo > maxCombo) maxCombo = combo;
     comboTimer = COMBO_DURATION;
+    if (combo === 8 && feverTimer <= 0) {
+      feverTimer = 6.0;
+      saveData.feverCount = (saveData.feverCount || 0) + 1;
+      player.gas = 100;
+      screenShake = 10;
+      playCashRegister();
+      addFloatingText(W / 2, H * 0.28, '🔥 MEGA FEVER! 2x COINS! 🔥', '#fde047', 28);
+      speak('Mega fever!', 1.25, 1.15, true);
+    }
   }
   function addFloatingText(x, y, text, color = '#fff', size = 18) {
     floatingTexts.push({ x, y, vy: -65, text, color, size, life: 1.0, maxLife: 1.0 });
@@ -1209,16 +1879,65 @@
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = (60 + Math.random() * 160) * speedMul;
-      particles.push({
-        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        r: 4 + Math.random() * 6, color,
-        life: 0.45 + Math.random() * 0.35, maxLife: 0.8, outline: true,
-      });
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 4 + Math.random() * 6, color, life: 0.45 + Math.random() * 0.35, maxLife: 0.8, outline: true, shape: 'circle' });
+    }
+  }
+  function spawnTrailParticle() {
+    const trail = saveData.selectedTrail;
+    if (trail === 'stink') {
+      particles.push({ x: player.x - 28, y: player.y + (Math.random() * 16 - 8), vx: -110 - Math.random() * 50, vy: -25 - Math.random() * 35, r: 8 + Math.random() * 6, color: 'rgba(132,204,22,0.75)', life: 0.55, maxLife: 0.55, outline: false, shape: 'circle' });
+    } else if (trail === 'confetti') {
+      const cols = ['#f43f5e', '#facc15', '#38bdf8', '#4ade80', '#c084fc'];
+      particles.push({ x: player.x - 26, y: player.y + (Math.random() * 16 - 8), vx: -150 - Math.random() * 80, vy: (Math.random() - 0.5) * 120, r: 6 + Math.random() * 4, color: cols[Math.floor(Math.random() * cols.length)], life: 0.5, maxLife: 0.5, outline: false, shape: 'rect' });
+    } else if (trail === 'pixels') {
+      particles.push({ x: player.x - 28, y: player.y + (Math.random() * 14 - 7), vx: -170 - Math.random() * 60, vy: (Math.random() - 0.5) * 50, r: 8, color: player.chiliTimer > 0 ? '#fb7185' : '#38bdf8', life: 0.42, maxLife: 0.42, outline: true, shape: 'rect' });
+    } else {
+      particles.push({ x: player.x - 26, y: player.y + 8 + (Math.random() * 8 - 4), vx: -140 - Math.random() * 80, vy: 30 + Math.random() * 60, r: 9 + Math.random() * 9, color: feverTimer > 0 ? '#facc15' : player.chiliTimer > 0 ? '#ef4444' : '#a3e635', life: 0.45, maxLife: 0.45, outline: true, shape: 'circle' });
     }
   }
 
   // =========================================================================
-  // SPAWNERS
+  // BOSS SYSTEM
+  // =========================================================================
+  function spawnBoss() {
+    const def = BOSS_DEFS[bossIndex % BOSS_DEFS.length];
+    bossIndex++;
+    const scaleHp = Math.round(def.maxHp * (1 + (bossIndex - 1) * 0.28) * (netRole !== 'solo' ? 1.35 : 1));
+    boss = {
+      name: def.name, icon: def.icon, color: def.color, proj: def.proj,
+      x: W + 90, y: GROUND_Y * 0.42, r: 48,
+      hp: scaleHp, maxHp: scaleHp,
+      fireTimer: 1.8, telegraph: 0, phase: 0,
+    };
+    addFloatingText(W / 2, H * 0.22, `⚠️ BOSS: ${def.name}!`, '#fb7185', 28);
+    playThunder();
+    speak('Boss incoming!', 0.9, 1.0, true);
+  }
+
+  function damageBoss(dmg, tag = '') {
+    if (!boss) return;
+    boss.hp = Math.max(0, boss.hp - dmg);
+    if (tag && Math.random() < 0.35) addFloatingText(boss.x, boss.y - 52, tag, '#fde047', 16);
+    if (boss.hp <= 0) {
+      const bx = boss.x, by = boss.y;
+      boss = null;
+      runBossesDefeated++;
+      addCoins(80);
+      addScore(600, bx, by, 'BOSS DEFEATED! +80🪙');
+      spawnBurst(bx, by, '#facc15', 24, 1.3);
+      playCashRegister();
+      speak('Victory!', 1.25, 1.05, true);
+      // Revive downed teammate on Boss defeat
+      if (netRole === 'host' && remote.connected) {
+        if (player.downed) { player.downed = false; player.gas = 85; player.invulnTimer = 2.2; }
+        if (remote.downed) { remote.downed = false; sendNet({ type: 'revive' }); }
+      }
+      nextBossDist = Math.floor(dist) + 500;
+    }
+  }
+
+  // =========================================================================
+  // SPAWNERS (Host / Solo)
   // =========================================================================
   const PICKUP_TYPES = [
     { type: 'burger', w: 28 }, { type: 'sandwich', w: 24 },
@@ -1227,52 +1946,37 @@
     { type: 'chili', w: 4 }, { type: 'shield', w: 4 },
     { type: 'magnet', w: 4 }, { type: 'soda', w: 5 },
   ];
-  function spawnPickup() {
-    let total = PICKUP_TYPES.reduce((a, b) => a + b.w, 0);
-    let r = Math.random() * total;
-    let chosen = 'burger';
-    for (const p of PICKUP_TYPES) { r -= p.w; if (r <= 0) { chosen = p.type; break; } }
+  function spawnPickup(forceType = null) {
+    let chosen = forceType;
+    if (!chosen) {
+      let total = PICKUP_TYPES.reduce((a, b) => a + b.w, 0);
+      let r = Math.random() * total;
+      chosen = 'burger';
+      for (const p of PICKUP_TYPES) { r -= p.w; if (r <= 0) { chosen = p.type; break; } }
+    }
     const y = 70 + Math.random() * (GROUND_Y - 170);
     pickups.push({ type: chosen, x: W + 60, y, baseY: y, bob: Math.random() * Math.PI * 2, r: 22 });
   }
-
   function spawnShop() {
     const s = SHOPS[Math.floor(Math.random() * SHOPS.length)];
-    shops.push({
-      ...s,
-      x: W + 140,
-      y: 90 + Math.random() * (GROUND_Y * 0.45),
-      w: 136, h: 66,
-      collected: false,
-    });
+    shops.push({ ...s, x: W + 140, y: 90 + Math.random() * (GROUND_Y * 0.45), w: 136, h: 66, collected: false });
   }
-
   function spawnHazard() {
     const r = Math.random();
-    if (r < 0.4) {
-      hazards.push({ type: 'storm', x: W + 90, y: 75 + Math.random() * (GROUND_Y * 0.55), r: 36, vx: -speed * 0.9, boltTimer: 0.8 + Math.random() * 1.4, boltActive: 0 });
-    } else if (r < 0.75) {
-      hazards.push({ type: 'balloon', x: W + 70, y: 110 + Math.random() * (GROUND_Y - 220), r: 30, vx: -speed * 0.78, bob: Math.random() * Math.PI * 2, color: ['#fb7185', '#60a5fa', '#a78bfa', '#fbbf24'][Math.floor(Math.random() * 4)] });
-    } else {
-      hazards.push({ type: 'seagull', x: W + 70, y: 65 + Math.random() * (GROUND_Y * 0.45), r: 22, vx: -speed * 1.15, wing: 0, poopTimer: 0.7 + Math.random() * 1.1 });
-    }
+    if (r < 0.4) hazards.push({ type: 'storm', x: W + 90, y: 75 + Math.random() * (GROUND_Y * 0.55), r: 36, vx: -speed * 0.9, boltTimer: 0.9 + Math.random() * 1.2, boltActive: 0, boltTelegraph: 0 });
+    else if (r < 0.75) hazards.push({ type: 'balloon', x: W + 70, y: 110 + Math.random() * (GROUND_Y - 220), r: 30, vx: -speed * 0.78, bob: Math.random() * Math.PI * 2, color: ['#fb7185', '#60a5fa', '#a78bfa', '#fbbf24'][Math.floor(Math.random() * 4)] });
+    else hazards.push({ type: 'seagull', x: W + 70, y: 65 + Math.random() * (GROUND_Y * 0.45), r: 22, vx: -speed * 1.15, wing: 0, poopTimer: 0.7 + Math.random() * 1.1 });
   }
-
   function spawnDroneWarning() {
     const y = 85 + Math.random() * (GROUND_Y - 200);
     warningArrows.push({ y, kind: Math.random() < 0.55 ? 'plane' : 'drone', timer: 1.25 });
     playWarnBeep();
   }
-
-  function spawnTrampoline() {
-    trampolines.push({ x: W + 90, y: GROUND_Y - 8, w: 84, bounce: 0 });
-  }
-
+  function spawnTrampoline() { trampolines.push({ x: W + 90, y: GROUND_Y - 8, w: 84, bounce: 0 }); }
   const NPC_LINES = ['EW!', 'MY COFFEE!', 'WHOA!', 'GROSS!', 'NOT AGAIN!', 'OH NO!', 'MY HAIR!', 'DUDE!!'];
   function spawnNPC(xPos = W + 60) {
     npcs.push({
-      x: xPos,
-      y: GROUND_Y + 26 + Math.random() * 20,
+      x: xPos, y: GROUND_Y + 26 + Math.random() * 20,
       kind: ['coffee', 'umbrella', 'dog'][Math.floor(Math.random() * 3)],
       shirt: ['#ef4444', '#3b82f6', '#10b981', '#a855f7', '#f59e0b', '#ec4899'][Math.floor(Math.random() * 6)],
       dir: Math.random() < 0.5 ? -1 : 1,
@@ -1283,17 +1987,15 @@
   }
 
   // =========================================================================
-  // MAIN LOOP (with delta-time clamping)
+  // MAIN LOOP (Delta-Time Clamped)
   // =========================================================================
   let lastTs = 0;
   function loop(ts) {
     const dt = Math.min(0.04, Math.max(0.001, (ts - lastTs) / 1000 || 0.016));
     lastTs = ts;
-    if (gameState === 'playing') {
-      update(dt);
-    } else if (gameState === 'menu') {
-      timeElapsed += dt;
-      scrollX += 80 * dt;
+    if (gameState === 'playing') update(dt);
+    else if (gameState === 'menu') {
+      timeElapsed += dt; scrollX += 80 * dt;
       bgClouds.forEach(c => { c.x -= c.speed * dt; if (c.x < -120) c.x = W + 120; });
     }
     draw();
@@ -1301,102 +2003,60 @@
   }
   requestAnimationFrame(loop);
 
-  function update(dt) {
-    timeElapsed += dt;
-    const biome = BIOMES[currentBiomeIdx];
-
-    const baseSpeed = 290 + Math.min(260, dist * 0.22);
-    speed = baseSpeed + (player.turboTimer > 0 ? 290 : 0) + (player.chiliTimer > 0 ? 150 : 0);
-
-    scrollX += speed * dt;
-    dist += (speed * dt) / 14;
-    score += (speed * dt) * 0.03 * (player.turboTimer > 0 ? 2 : 1);
-
-    // Cycle through all 7 biomes every 200m
-    const autoBiome = (startingBiome + Math.floor(dist / 200)) % BIOMES.length;
-    if (autoBiome !== currentBiomeIdx) {
-      currentBiomeIdx = autoBiome;
-      addFloatingText(W / 2, H * 0.24, `${BIOMES[currentBiomeIdx].icon} ${BIOMES[currentBiomeIdx].name}!`, '#fde047', 28);
-      playChime();
+  function updateLocalPlayerPhysics(dt, biome) {
+    if (player.downed) {
+      player.y = GROUND_Y * 0.36 + Math.sin(timeElapsed * 3.5) * 26;
+      player.vy = 0; player.angle = Math.sin(timeElapsed * 2) * 0.1; player.face = 'dizzy';
+      return;
     }
 
-    if (combo > 1) {
-      comboTimer -= dt;
-      if (comboTimer <= 0) combo = 1;
-    }
-
-    if (player.turboTimer > 0) player.turboTimer -= dt;
-    if (player.chiliTimer > 0) player.chiliTimer -= dt;
-    if (player.magnetTimer > 0) player.magnetTimer -= dt;
-    if (player.reliefTimer > 0) player.reliefTimer -= dt;
-    if (player.hurtTimer > 0) player.hurtTimer -= dt;
-    if (player.invulnTimer > 0) player.invulnTimer -= dt;
-    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
-
-    // Physics
-    const gravity = player.turboTimer > 0 ? biome.gravity * 0.2 : biome.gravity;
+    const gasDrainMul = Math.max(0.45, 1 - (saveData.upgrades.gasTank || 0) * 0.11);
+    const heavyShit = player.shit >= 88 && player.turboTimer <= 0;
+    const gravity = (player.turboTimer > 0 ? biome.gravity * 0.2 : biome.gravity) * (heavyShit ? 1.12 : 1);
     player.vy += gravity * dt;
 
-    if (input.thrust && player.gas > 0) {
+    if (input.thrust && (player.gas > 0 || feverTimer > 0)) {
       const lift = player.chiliTimer > 0 ? 2050 : 1780;
       player.vy -= lift * dt;
-      if (player.turboTimer <= 0 && player.chiliTimer <= 0) player.gas = Math.max(0, player.gas - 12 * dt);
+      if (player.turboTimer <= 0 && player.chiliTimer <= 0 && feverTimer <= 0) {
+        player.gas = Math.max(0, player.gas - 12 * gasDrainMul * dt);
+      }
       playFart(player.chiliTimer > 0 ? 1.25 : 1);
-      particles.push({
-        x: player.x - 26, y: player.y + 8 + (Math.random() * 8 - 4),
-        vx: -140 - Math.random() * 80, vy: 30 + Math.random() * 60,
-        r: 9 + Math.random() * 9,
-        color: player.chiliTimer > 0 ? '#ef4444' : '#a3e635',
-        life: 0.45, maxLife: 0.45, outline: true,
-      });
-    } else if (player.turboTimer <= 0) {
-      player.gas = Math.max(0, player.gas - 1.0 * dt);
+      spawnTrailParticle();
+    } else if (player.turboTimer <= 0 && feverTimer <= 0) {
+      player.gas = Math.max(0, player.gas - 1.0 * gasDrainMul * dt);
     }
 
     if (player.turboTimer > 0) {
       player.vy *= 0.92;
       const rainbow = ['#ef4444', '#f97316', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
-      particles.push({
-        x: player.x - 32, y: player.y + (Math.random() * 18 - 9),
-        vx: -260 - Math.random() * 120, vy: Math.random() * 60 - 30,
-        r: 12 + Math.random() * 10,
-        color: rainbow[Math.floor(Math.random() * rainbow.length)],
-        life: 0.4, maxLife: 0.4, outline: false,
-      });
+      particles.push({ x: player.x - 32, y: player.y + (Math.random() * 18 - 9), vx: -260 - Math.random() * 120, vy: Math.random() * 60 - 30, r: 12 + Math.random() * 10, color: rainbow[Math.floor(Math.random() * rainbow.length)], life: 0.4, maxLife: 0.4, outline: false, shape: 'circle' });
     }
 
-    // Diarrhea Split / Mega Splat Jet (uses Shit Meter!)
     const shitColor = getActiveShitHex();
-    if (input.splat && player.shit > 1) {
+    if (input.splat && (player.shit > 1 || feverTimer > 0)) {
       if (player.shit > 35) player.wasSplattingBig = true;
       player.vy -= 1080 * dt;
-      player.shit = Math.max(0, player.shit - 32 * dt);
+      if (feverTimer <= 0) player.shit = Math.max(0, player.shit - 32 * dt);
       playSplat();
-      for (let i = 0; i < 2; i++) {
-        const spread = (i === 0 ? -1 : 1) * (25 + Math.random() * 35);
-        splats.push({
-          x: player.x - 10 + (Math.random() * 8 - 4),
-          y: player.y + 18,
-          vx: spread - 40, vy: 420 + Math.random() * 160,
-          r: 6 + Math.random() * 5, color: shitColor, life: 1.1,
-        });
+      const count = feverTimer > 0 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        const spread = (i - 0.5) * 45 + (Math.random() * 20 - 10);
+        splats.push({ x: player.x - 10 + (Math.random() * 8 - 4), y: player.y + 18, vx: spread - 40, vy: 420 + Math.random() * 160, r: 6 + Math.random() * 5, color: shitColor, life: 1.1 });
       }
-      // Trigger "AH, REFRESHING!" when emptying a big blast
-      if (player.shit <= 1 && player.wasSplattingBig) {
-        player.wasSplattingBig = false;
-        player.reliefTimer = 2.0;
+      if (player.shit <= 1 && player.wasSplattingBig && feverTimer <= 0) {
+        player.wasSplattingBig = false; player.reliefTimer = 2.0;
         addFloatingText(player.x, player.y - 52, 'AH, REFRESHING! ✨', '#4ade80', 24);
         spawnBurst(player.x, player.y, '#fef08a', 14);
         playReliefChime();
       }
     }
 
-    // Facial Expression Selection
     const nearFood = pickups.some(p => p.type !== 'coin' && Math.hypot(p.x - player.x, p.y - player.y) < 130);
     if (player.hurtTimer > 0) player.face = 'dizzy';
     else if (player.reliefTimer > 0) player.face = 'relief';
     else if (input.splat && player.shit > 1) player.face = 'strain';
-    else if (player.turboTimer > 0 || player.chiliTimer > 0) player.face = 'turbo';
+    else if (player.turboTimer > 0 || player.chiliTimer > 0 || feverTimer > 0) player.face = 'turbo';
     else if (nearFood) player.face = 'greedy';
     else if (input.thrust) player.face = 'strain';
     else player.face = 'happy';
@@ -1410,129 +2070,265 @@
       let bounced = false;
       for (const tr of trampolines) {
         if (Math.abs(player.x - (tr.x + tr.w / 2)) < tr.w * 0.62) {
-          player.vy = -780;
-          player.gas = Math.min(100, player.gas + 15);
-          tr.bounce = 1;
-          playBoing();
-          spawnBurst(player.x, GROUND_Y - 10, '#facc15', 10);
+          player.vy = -780; player.gas = Math.min(100, player.gas + 15); tr.bounce = 1;
+          playBoing(); spawnBurst(player.x, GROUND_Y - 10, '#facc15', 10);
           addFloatingText(player.x, GROUND_Y - 50, 'BOING!!', '#facc15', 22);
-          bounced = true;
-          break;
+          bounced = true; break;
         }
       }
       if (!bounced) {
-        if (player.gas <= 0.5) { triggerGameOver('Ran out of gas and belly-flopped!'); return; }
-        player.vy = -210;
-        screenShake = 5;
+        if (player.gas <= 0.5 && feverTimer <= 0) { handlePlayerDown('Ran out of gas and belly-flopped!'); return; }
+        player.vy = -210; screenShake = 5;
       }
     }
     player.angle = Math.max(-0.45, Math.min(0.45, player.vy * 0.0012));
+  }
 
+  function handlePlayerDown(reason) {
+    if (netRole === 'solo') triggerGameOver(reason);
+    else if (!player.downed) {
+      player.downed = true; player.gas = 0; playThunder();
+      addFloatingText(player.x, player.y - 45, 'DOWNED! 👻', '#f87171', 24);
+    }
+  }
+
+  function update(dt) {
+    timeElapsed += dt;
+    const biome = BIOMES[currentBiomeIdx];
+
+    if (player.turboTimer > 0) player.turboTimer -= dt;
+    if (player.chiliTimer > 0) player.chiliTimer -= dt;
+    if (player.magnetTimer > 0) player.magnetTimer -= dt;
+    if (player.reliefTimer > 0) player.reliefTimer -= dt;
+    if (player.hurtTimer > 0) player.hurtTimer -= dt;
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (feverTimer > 0) { feverTimer = Math.max(0, feverTimer - dt); player.gas = 100; }
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+
+    const heavyShit = player.shit >= 88 && player.turboTimer <= 0;
+    hudHeavyTag.textContent = heavyShit ? '(HEAVY)' : '';
+
+    if (netRole !== 'solo' && remote.connected) {
+      remote.y += (remote.targetY - remote.y) * Math.min(1, dt * 14);
+    }
+
+    updateLocalPlayerPhysics(dt, biome);
+    scrollX += speed * dt;
     bgClouds.forEach(c => { c.x -= (c.speed + speed * 0.08) * dt; if (c.x < -120) c.x = W + 120; });
 
-    // Timers
-    pickupTimer -= dt; if (pickupTimer <= 0) { spawnPickup(); pickupTimer = 0.62 + Math.random() * 0.5; }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i]; ft.y += ft.vy * dt; ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+    for (let i = groundStains.length - 1; i >= 0; i--) {
+      const st = groundStains[i]; st.x -= speed * dt; st.life -= dt;
+      if (st.life <= 0 || st.x < -60) groundStains.splice(i, 1);
+    }
+
+    // CLIENT
+    if (netRole === 'client') {
+      for (let i = splats.length - 1; i >= 0; i--) {
+        const s = splats[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+        if (s.y >= GROUND_Y + 6 || s.life <= 0) splats.splice(i, 1);
+      }
+      if (!player.downed) {
+        const tacoMul = 1 + (saveData.upgrades.tacoMastery || 0) * 0.14;
+        for (const p of pickups) {
+          if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r + 6) {
+            if (p.type === 'coin') { addCoins(3); playCoin(); }
+            else if (p.type === 'burger' || p.type === 'sandwich') { player.gas = Math.min(100, player.gas + 20); player.shit = Math.min(100, player.shit + 22 * tacoMul); player.turbo = Math.min(100, player.turbo + 9 * tacoMul); playEat(false); }
+            else if (p.type === 'taco' || p.type === 'burrito') { player.gas = Math.min(100, player.gas + 30); player.shit = Math.min(100, player.shit + 32 * tacoMul); player.turbo = Math.min(100, player.turbo + 16 * tacoMul); playEat(true); }
+            else if (p.type === 'chili') { player.gas = 100; player.shit = 100; player.chiliTimer = 5; playEat(true); }
+            else if (p.type === 'shield') { player.shield = true; playChime(); }
+            else if (p.type === 'magnet') { player.magnetTimer = 7.5; playChime(); }
+          }
+        }
+        for (const sh of shops) {
+          if (!sh.collected && player.x > sh.x - 20 && player.x < sh.x + sh.w + 20 && player.y > sh.y - 24 && player.y < sh.y + sh.h + 24) {
+            sh.collected = true; player.gas = 100; player.shit = 100; player.turbo = Math.min(100, player.turbo + 50);
+            player.turboTimer = 2.2 + (saveData.upgrades.turboThruster || 0) * 0.4; player.invulnTimer = 2.5; addCoins(25); playCashRegister();
+          }
+        }
+      }
+      netSendAccum += dt;
+      if (netSendAccum >= 0.05) {
+        netSendAccum = 0;
+        sendNet({
+          type: 'clientState',
+          y: player.y, vy: player.vy, angle: player.angle, face: player.face,
+          thrust: input.thrust, splat: input.splat, downed: player.downed,
+          gas: player.gas, shit: player.shit,
+          turboTimer: player.turboTimer, chiliTimer: player.chiliTimer,
+          reliefTimer: player.reliefTimer, shield: player.shield,
+        });
+      }
+      updateHUD(biome);
+      return;
+    }
+
+    // HOST / SOLO SIMULATION
+    const baseSpeed = 290 + Math.min(260, dist * 0.22);
+    speed = baseSpeed + (player.turboTimer > 0 ? 290 : 0) + (player.chiliTimer > 0 ? 150 : 0) + (feverTimer > 0 ? 90 : 0) - (heavyShit ? 22 : 0);
+    dist += (speed * dt) / 14;
+    score += (speed * dt) * 0.03 * (player.turboTimer > 0 ? 2 : 1) * (feverTimer > 0 ? 1.5 : 1);
+
+    const autoBiome = (startingBiome + Math.floor(dist / 200)) % BIOMES.length;
+    if (autoBiome !== currentBiomeIdx) {
+      currentBiomeIdx = autoBiome;
+      addFloatingText(W / 2, H * 0.24, `${BIOMES[currentBiomeIdx].icon} ${BIOMES[currentBiomeIdx].name}!`, '#fde047', 28);
+      playChime();
+    }
+
+    // Spawn Mini-Boss every 500m
+    if (!boss && dist >= nextBossDist) {
+      spawnBoss();
+    }
+
+    if (boss) {
+      boss.phase += dt;
+      const targetX = W * 0.78;
+      boss.x += (targetX - boss.x) * Math.min(1, dt * 3);
+      boss.y = GROUND_Y * 0.42 + Math.sin(boss.phase * 2.1) * (GROUND_Y * 0.24);
+      boss.fireTimer -= dt;
+      boss.telegraph = boss.fireTimer < 0.45 ? 1 : 0;
+      if (boss.fireTimer <= 0) {
+        boss.fireTimer = 1.9;
+        hazards.push({ type: 'bossproj', x: boss.x - 42, y: boss.y, r: 13, vx: -(speed + 190), proj: boss.proj });
+        playWarnBeep();
+      }
+      // Turbo contact damage
+      if (!player.downed && player.turboTimer > 0 && Math.hypot(player.x - boss.x, player.y - boss.y) < boss.r + 36) {
+        damageBoss(35 * dt, 'TURBO!');
+      }
+    }
+
+    if (!activeEvent && dist >= nextEventDist && !boss) {
+      activeEvent = Math.random() < 0.55 ? 'taco_rain' : 'pigeon_swarm';
+      eventTimer = 9.0; nextEventDist += 260;
+      addFloatingText(W / 2, H * 0.3, activeEvent === 'taco_rain' ? '🌮 TACO RAIN EVENT!' : '🕊️ PIGEON SWARM!', '#fb7185', 26);
+      playWarnBeep();
+    }
+    if (activeEvent) { eventTimer -= dt; if (eventTimer <= 0) activeEvent = null; }
+
+    if (combo > 1) { comboTimer -= dt; if (comboTimer <= 0) combo = 1; }
+
+    pickupTimer -= dt;
+    if (pickupTimer <= 0) {
+      spawnPickup(activeEvent === 'taco_rain' && Math.random() < 0.7 ? 'taco' : null);
+      pickupTimer = (activeEvent === 'taco_rain' ? 0.32 : 0.62) + Math.random() * 0.35;
+    }
     shopTimer -= dt; if (shopTimer <= 0) { spawnShop(); shopTimer = 14 + Math.random() * 7; }
-    hazardTimer -= dt; if (hazardTimer <= 0) { spawnHazard(); hazardTimer = Math.max(0.9, 1.85 - dist * 0.0005) + Math.random() * 0.6; }
-    droneTimer -= dt; if (droneTimer <= 0) { spawnDroneWarning(); droneTimer = Math.max(2.7, 5.2 - dist * 0.001) + Math.random() * 2.0; }
+    hazardTimer -= dt;
+    if (hazardTimer <= 0) {
+      if (activeEvent === 'pigeon_swarm') {
+        hazards.push({ type: 'seagull', x: W + 70, y: 65 + Math.random() * (GROUND_Y * 0.55), r: 22, vx: -speed * 1.25, wing: 0, poopTimer: 0.6 + Math.random() * 0.8 });
+        hazardTimer = 0.55 + Math.random() * 0.35;
+      } else if (!boss) {
+        spawnHazard();
+        hazardTimer = Math.max(0.9, 1.85 - dist * 0.0005) + Math.random() * 0.6;
+      } else {
+        hazardTimer = 1.6;
+      }
+    }
+    droneTimer -= dt; if (droneTimer <= 0 && !boss) { spawnDroneWarning(); droneTimer = Math.max(2.7, 5.2 - dist * 0.001) + Math.random() * 2.0; }
     trampTimer -= dt; if (trampTimer <= 0) { spawnTrampoline(); trampTimer = 5.5 + Math.random() * 4.5; }
     npcTimer -= dt; if (npcTimer <= 0) { spawnNPC(); npcTimer = 1.6 + Math.random() * 1.4; }
 
-    // Pickups + Magnet
+    const magnetRadius = (player.magnetTimer > 0 ? 340 : 0) + (saveData.upgrades.coinMagnet || 0) * 32;
     for (let i = pickups.length - 1; i >= 0; i--) {
-      const p = pickups[i];
-      p.x -= speed * dt;
-      p.bob += dt * 4;
-      p.y = p.baseY + Math.sin(p.bob) * 8;
-      if (player.magnetTimer > 0 && ['burger', 'sandwich', 'taco', 'burrito', 'bean', 'coin'].includes(p.type)) {
+      const p = pickups[i]; p.x -= speed * dt; p.bob += dt * 4; p.y = p.baseY + Math.sin(p.bob) * 8;
+      if (magnetRadius > 0 && ['burger', 'sandwich', 'taco', 'burrito', 'bean', 'coin'].includes(p.type)) {
         const dx = player.x - p.x, dy = player.y - p.y, d = Math.hypot(dx, dy);
-        if (d < 340 && d > 1) { p.x += (dx / d) * 480 * dt; p.baseY += (dy / d) * 480 * dt; }
+        if (d < magnetRadius && d > 1) { p.x += (dx / d) * 480 * dt; p.baseY += (dy / d) * 480 * dt; }
       }
-      if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r + 6) {
+      if (!player.downed && Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r + 6) {
         collectPickup(p); pickups.splice(i, 1); continue;
+      }
+      if (netRole === 'host' && remote.connected && !remote.downed && Math.hypot(remote.x - p.x, remote.y - p.y) < player.r + p.r + 6) {
+        bumpCombo(); addScore(p.type === 'coin' ? 25 : 60, p.x, p.y); pickups.splice(i, 1); continue;
       }
       if (p.x < -80) pickups.splice(i, 1);
     }
 
-    // Floating Fast-Food Shops
     for (let i = shops.length - 1; i >= 0; i--) {
-      const sh = shops[i];
-      sh.x -= speed * 0.72 * dt;
-      if (!sh.collected && player.x > sh.x - 20 && player.x < sh.x + sh.w + 20 && player.y > sh.y - 24 && player.y < sh.y + sh.h + 24) {
-        sh.collected = true;
-        player.gas = 100;
-        player.shit = 100;
-        player.turbo = Math.min(100, player.turbo + 50);
-        player.turboTimer = 2.2;
-        player.invulnTimer = Math.max(player.invulnTimer, 2.5);
-        runCoins += 25;
-        bumpCombo();
+      const sh = shops[i]; sh.x -= speed * 0.72 * dt;
+      const hitHost = !player.downed && player.x > sh.x - 20 && player.x < sh.x + sh.w + 20 && player.y > sh.y - 24 && player.y < sh.y + sh.h + 24;
+      const hitRemote = netRole === 'host' && remote.connected && !remote.downed && remote.x > sh.x - 20 && remote.x < sh.x + sh.w + 20 && remote.y > sh.y - 24 && remote.y < sh.y + sh.h + 24;
+      if (!sh.collected && (hitHost || hitRemote)) {
+        sh.collected = true; shopsHit++;
+        if (hitHost) {
+          player.gas = 100; player.shit = 100; player.turbo = Math.min(100, player.turbo + 50);
+          player.turboTimer = 2.2 + (saveData.upgrades.turboThruster || 0) * 0.4; player.invulnTimer = Math.max(player.invulnTimer, 2.5);
+        }
+        addCoins(25); bumpCombo();
         addScore(250, sh.x + sh.w / 2, sh.y - 16, `${sh.boostText} +25🪙`);
         spawnBurst(sh.x + sh.w / 2, sh.y + sh.h / 2, sh.accent, 18);
         playCashRegister();
-        speak(sh.name + ' boost!', 1.15, 1.1, false);
+        if (netRole === 'host' && remote.connected) {
+          if (player.downed) { player.downed = false; player.gas = 80; player.invulnTimer = 2; addFloatingText(player.x, player.y - 45, 'REVIVED! 🎉', '#4ade80', 24); }
+          if (remote.downed) { remote.downed = false; sendNet({ type: 'revive' }); addFloatingText(remote.x, remote.y - 45, `${remote.name} REVIVED!`, '#4ade80', 24); }
+        }
       }
       if (sh.x + sh.w < -60) shops.splice(i, 1);
     }
 
-    // Warning Arrows -> Spawn Plane / Drone
     for (let i = warningArrows.length - 1; i >= 0; i--) {
-      const w = warningArrows[i];
-      w.timer -= dt;
-      if (w.timer <= 0) {
-        hazards.push({ type: w.kind, x: W + 60, y: w.y, r: 24, vx: -(speed + 240) });
-        warningArrows.splice(i, 1);
-      }
+      const w = warningArrows[i]; w.timer -= dt;
+      if (w.timer <= 0) { hazards.push({ type: w.kind, x: W + 60, y: w.y, r: 24, vx: -(speed + 240) }); warningArrows.splice(i, 1); }
     }
 
-    // Hazards
     for (let i = hazards.length - 1; i >= 0; i--) {
-      const h = hazards[i];
-      h.x += h.vx * dt;
+      const h = hazards[i]; h.x += h.vx * dt;
       if (h.type === 'balloon') { h.bob += dt * 2.5; h.y += Math.sin(h.bob) * 28 * dt; }
       else if (h.type === 'storm') {
         h.boltTimer -= dt;
-        if (h.boltTimer <= 0) { h.boltActive = 0.22; h.boltTimer = 1.6 + Math.random() * 1.2; }
+        h.boltTelegraph = h.boltTimer < 0.35 && h.boltActive <= 0 ? 1 : 0;
+        if (h.boltTimer <= 0) { h.boltActive = 0.24; h.boltTimer = 1.65 + Math.random() * 1.1; }
         if (h.boltActive > 0) h.boltActive -= dt;
       } else if (h.type === 'seagull') {
-        h.wing += dt * 11;
-        h.poopTimer -= dt;
+        h.wing += dt * 11; h.poopTimer -= dt;
         if (h.poopTimer <= 0 && h.x < W - 40 && h.x > 60) {
           hazards.push({ type: 'birdpoop', x: h.x, y: h.y + 14, r: 8, vx: -speed * 0.25, vy: 260 });
           h.poopTimer = 1.2 + Math.random() * 1.0;
         }
       } else if (h.type === 'birdpoop') {
-        h.y += h.vy * dt;
-        if (h.y > GROUND_Y) { hazards.splice(i, 1); continue; }
+        h.y += h.vy * dt; if (h.y > GROUND_Y) { hazards.splice(i, 1); continue; }
       }
 
-      if (Math.hypot(player.x - h.x, player.y - h.y) < player.r + h.r - 4) {
-        if (h.type === 'balloon' && player.y < h.y - 10 && player.vy > 0) {
-          player.vy = -520; playBoing();
-          addScore(50, h.x, h.y - 25, 'BOUNCE +50!');
-          spawnBurst(h.x, h.y - h.r, '#fff', 8);
-          hazards.splice(i, 1); continue;
+      if (!player.downed) {
+        let collided = Math.hypot(player.x - h.x, player.y - h.y) < player.r + h.r - 4;
+        if (!collided && h.type === 'storm' && h.boltActive > 0) {
+          collided = Math.abs(player.x - h.x) < 22 && player.y > h.y && player.y < h.y + 72;
         }
-        if (player.turboTimer > 0 || player.chiliTimer > 0) {
-          spawnBurst(h.x, h.y, '#fb923c', 12);
-          addScore(60, h.x, h.y, 'SMASH!');
-          hazards.splice(i, 1); continue;
-        }
-        if (player.invulnTimer <= 0) {
-          if (player.shield) {
-            player.shield = false; player.invulnTimer = 1.2; screenShake = 9;
-            spawnBurst(player.x, player.y, '#38bdf8', 16);
-            addFloatingText(player.x, player.y - 40, 'SHIELD SAVED!', '#38bdf8', 22);
-            playChime(); hazards.splice(i, 1); continue;
-          } else {
-            player.gas = Math.max(0, player.gas - 28);
-            player.invulnTimer = 1.1; player.hurtTimer = 0.7; screenShake = 11;
-            combo = 1; comboTimer = 0; playThunder();
-            spawnBurst(player.x, player.y, '#f87171', 12);
-            addFloatingText(player.x, player.y - 40, 'OUCH! -GAS', '#f87171', 20);
-            hazards.splice(i, 1);
-            if (player.gas <= 0) { triggerGameOver('Zapped out of the sky!'); return; }
-            continue;
+        if (collided) {
+          if (h.type === 'balloon' && player.y < h.y - 10 && player.vy > 0) {
+            player.vy = -520; playBoing(); addScore(50, h.x, h.y - 25, 'BOUNCE +50!');
+            spawnBurst(h.x, h.y - h.r, '#fff', 8); hazards.splice(i, 1); continue;
+          }
+          if (player.turboTimer > 0 || player.chiliTimer > 0 || feverTimer > 0) {
+            spawnBurst(h.x, h.y, '#fb923c', 12); addScore(60, h.x, h.y, 'SMASH!');
+            hazards.splice(i, 1); continue;
+          }
+          if (player.invulnTimer <= 0) {
+            if (player.shield) {
+              player.shield = false; player.invulnTimer = 1.2; screenShake = 9;
+              spawnBurst(player.x, player.y, '#38bdf8', 16);
+              addFloatingText(player.x, player.y - 40, 'SHIELD SAVED!', '#38bdf8', 22);
+              playChime(); hazards.splice(i, 1); continue;
+            } else {
+              player.gas = Math.max(0, player.gas - 28);
+              player.invulnTimer = 1.1; player.hurtTimer = 0.7; screenShake = 11;
+              combo = 1; comboTimer = 0; playThunder();
+              spawnBurst(player.x, player.y, '#f87171', 12);
+              addFloatingText(player.x, player.y - 40, 'OUCH! -GAS', '#f87171', 20);
+              hazards.splice(i, 1);
+              if (player.gas <= 0) handlePlayerDown('Zapped out of the sky!');
+              continue;
+            }
           }
         }
       }
@@ -1547,23 +2343,28 @@
 
     for (let i = splats.length - 1; i >= 0; i--) {
       const s = splats[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      if (boss && Math.hypot(s.x - boss.x, s.y - boss.y) < boss.r + s.r + 12) {
+        damageBoss(6.5, 'SPLAT!');
+        spawnBurst(s.x, s.y, s.color, 4, 0.6);
+        splats.splice(i, 1); continue;
+      }
       let hitNPC = false;
       for (const npc of npcs) {
-        if (!npc.panicked && Math.abs(s.x - npc.x) < 34 && Math.abs(s.y - (npc.y - 16)) < 38) {
+        if (!npc.panicked && Math.abs(s.x - npc.x) < 42 && s.y > npc.y - 54 && s.y < npc.y + 24) {
           prankNPC(npc); hitNPC = true; break;
         }
       }
-      if (hitNPC || s.y >= GROUND_Y + 40 || s.life <= 0) {
-        if (s.y >= GROUND_Y + 10) spawnBurst(s.x, GROUND_Y + 12, s.color, 3, 0.5);
-        splats.splice(i, 1);
+      if (hitNPC || s.life <= 0) { splats.splice(i, 1); continue; }
+      if (s.y >= GROUND_Y + 6) {
+        if (groundStains.length < 40) groundStains.push({ x: s.x, w: 18 + Math.random() * 14, color: s.color, life: 4.5, maxLife: 4.5 });
+        spawnBurst(s.x, GROUND_Y + 8, s.color, 3, 0.5); splats.splice(i, 1);
       }
     }
 
     for (let i = npcs.length - 1; i >= 0; i--) {
       const npc = npcs[i];
       const move = npc.panicked ? npc.walkSpeed * 3.8 * npc.dir : npc.walkSpeed * npc.dir;
-      npc.x += (-speed + move) * dt;
-      npc.step += dt * (npc.panicked ? 18 : 6);
+      npc.x += (-speed + move) * dt; npc.step += dt * (npc.panicked ? 18 : 6);
       if (npc.panicked) npc.panicTimer -= dt;
       if (npc.x < -120) npcs.splice(i, 1);
     }
@@ -1571,120 +2372,145 @@
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       const sw = shockwaves[i]; sw.r += 760 * dt; sw.life -= dt * 1.4;
       hazards = hazards.filter(h => {
-        if (Math.hypot(h.x - sw.x, h.y - sw.y) < sw.r) {
-          spawnBurst(h.x, h.y, '#4ade80', 10);
-          addScore(45, h.x, h.y, 'BURP KO!'); return false;
-        }
+        if (Math.hypot(h.x - sw.x, h.y - sw.y) < sw.r) { spawnBurst(h.x, h.y, '#4ade80', 10); addScore(45, h.x, h.y, 'BURP KO!'); return false; }
         return true;
       });
+      if (boss && Math.hypot(boss.x - sw.x, boss.y - sw.y) < sw.r) damageBoss(14, 'BURP!');
       if (sw.life <= 0) shockwaves.splice(i, 1);
     }
 
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
-      if (pt.life <= 0) particles.splice(i, 1);
-    }
-    for (let i = floatingTexts.length - 1; i >= 0; i--) {
-      const ft = floatingTexts[i]; ft.y += ft.vy * dt; ft.life -= dt;
-      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    checkMissions();
+    updateHUD(biome);
+
+    if (netRole === 'host' && remote.connected && player.downed && remote.downed) {
+      triggerGameOver('Both flyers ran out of gas!');
+      return;
     }
 
-    // HUD Update
-    hudScore.textContent = Math.floor(score).toLocaleString();
-    hudCoins.textContent = runCoins;
-    hudDist.textContent = Math.floor(dist) + 'm';
-    hudPranks.textContent = pranks;
+    if (netRole === 'host' && remote.connected) {
+      netSendAccum += dt;
+      if (netSendAccum >= 0.05) {
+        netSendAccum = 0;
+        sendNet({
+          type: 'snapshot',
+          score: Math.floor(score), dist: Math.floor(dist),
+          pranks, combo, maxCombo, comboTimer, feverTimer,
+          biome: currentBiomeIdx, speed,
+          event: activeEvent, eventTimer,
+          boss: boss ? { name: boss.name, icon: boss.icon, color: boss.color, proj: boss.proj, x: boss.x / W, y: boss.y / GROUND_Y, r: boss.r, hp: Math.ceil(boss.hp), maxHp: boss.maxHp, telegraph: boss.telegraph } : null,
+          missions: runMissions.map(m => ({ id: m.id, label: m.label, target: m.target, reward: m.reward, done: m.done, cur: m.cur })),
+          host: {
+            y: player.y, vy: player.vy, angle: player.angle, face: player.face,
+            downed: player.downed, shield: player.shield,
+            turboTimer: player.turboTimer, chiliTimer: player.chiliTimer,
+            reliefTimer: player.reliefTimer, thrust: input.thrust,
+          },
+          pickups: pickups.map(p => ({ type: p.type, x: p.x / W, y: p.y / GROUND_Y, r: p.r })),
+          shops: shops.map(s => ({ name: s.name, icon: s.icon, color: s.color, accent: s.accent, x: s.x / W, y: s.y / GROUND_Y, w: s.w, h: s.h, collected: s.collected })),
+          hazards: hazards.map(h => ({ type: h.type, x: h.x / W, y: h.y / GROUND_Y, r: h.r, color: h.color, proj: h.proj, boltActive: h.boltActive, boltTelegraph: h.boltTelegraph })),
+          tramps: trampolines.map(t => ({ x: t.x / W, w: t.w, bounce: t.bounce })),
+          npcs: npcs.map(n => ({ x: n.x / W, kind: n.kind, shirt: n.shirt, dir: n.dir, step: n.step, panicked: n.panicked, bubble: n.bubble })),
+          warns: warningArrows.map(w => ({ y: w.y / GROUND_Y, kind: w.kind })),
+        });
+      }
+    }
+  }
+
+  function updateHUD(biome) {
+    hudScore.textContent = (Number.isFinite(score) ? Math.floor(score) : 0).toLocaleString();
+    hudCoins.textContent = Number.isFinite(runCoins) ? runCoins : 0;
+    hudDist.textContent = (Number.isFinite(dist) ? Math.floor(dist) : 0) + 'm';
+    hudPranks.textContent = Number.isFinite(pranks) ? pranks : 0;
     hudBiome.textContent = `${biome.icon} ${biome.name}`;
-    hudGasPct.textContent = Math.round(player.gas) + '%';
-    hudGasBar.style.width = `${Math.max(0, Math.min(100, player.gas))}%`;
-    hudShitPct.textContent = Math.round(player.shit) + '%';
-    hudShitBar.style.width = `${Math.max(0, Math.min(100, player.shit))}%`;
-    hudTurboPct.textContent = Math.round(player.turbo) + '%';
-    hudTurboBar.style.width = `${Math.max(0, Math.min(100, player.turbo))}%`;
+
+    hudEvent.classList.toggle('hidden', !activeEvent);
+    if (activeEvent) hudEvent.textContent = `${activeEvent === 'taco_rain' ? '🌮 TACO RAIN' : '🕊️ PIGEON SWARM'} ${eventTimer.toFixed(1)}s`;
+
+    hudFever.classList.toggle('hidden', feverTimer <= 0);
+    if (feverTimer > 0) hudFever.textContent = `🔥 MEGA FEVER! ${feverTimer.toFixed(1)}s`;
+
+    if (boss) {
+      bossHud.classList.remove('hidden');
+      bossNameEl.textContent = `${boss.icon} ${boss.name}`;
+      bossHpText.textContent = `${Math.max(0, Math.ceil(boss.hp))}/${boss.maxHp}`;
+      bossHpBar.style.width = `${clampPct((boss.hp / Math.max(1, boss.maxHp)) * 100)}%`;
+    } else {
+      bossHud.classList.add('hidden');
+    }
+
+    const gp = clampPct(player.gas), sp = clampPct(player.shit), tp = clampPct(player.turbo);
+    hudGasPct.textContent = Math.round(gp) + '%'; hudGasBar.style.width = `${gp}%`;
+    hudShitPct.textContent = Math.round(sp) + '%'; hudShitBar.style.width = `${sp}%`;
+    hudTurboPct.textContent = Math.round(tp) + '%'; hudTurboBar.style.width = `${tp}%`;
+
+    const anyDown = netRole !== 'solo' && remote.connected && (player.downed || remote.downed);
+    coopDownBanner.classList.toggle('hidden', !anyDown);
 
     if (combo > 1) {
       comboWrap.classList.remove('hidden'); comboWrap.classList.add('flex');
       hudCombo.textContent = combo;
-      hudComboBar.style.width = `${(comboTimer / COMBO_DURATION) * 100}%`;
+      hudComboBar.style.width = `${clampPct((comboTimer / COMBO_DURATION) * 100)}%`;
     } else {
       comboWrap.classList.add('hidden'); comboWrap.classList.remove('flex');
     }
 
     let badges = '';
-    if (player.turboTimer > 0) badges += `<span class="doodle-pill bg-pink-400 text-white px-2 py-0.5 text-xs font-bold">🚀 ${player.turboTimer.toFixed(1)}s</span>`;
-    if (player.chiliTimer > 0) badges += `<span class="doodle-pill bg-red-500 text-white px-2 py-0.5 text-xs font-bold">🌶️ ${player.chiliTimer.toFixed(1)}s</span>`;
-    if (player.magnetTimer > 0) badges += `<span class="doodle-pill bg-sky-400 text-white px-2 py-0.5 text-xs font-bold">🧲 ${player.magnetTimer.toFixed(1)}s</span>`;
-    if (player.shield) badges += `<span class="doodle-pill bg-cyan-300 text-zinc-900 px-2 py-0.5 text-xs font-bold">🫧 SHIELD</span>`;
+    if (player.turboTimer > 0) badges += `<span class="doodle-pill bg-pink-400 text-white px-2 py-0.5 text-[10px] font-bold">🚀 ${player.turboTimer.toFixed(1)}s</span>`;
+    if (player.chiliTimer > 0) badges += `<span class="doodle-pill bg-red-500 text-white px-2 py-0.5 text-[10px] font-bold">🌶️ ${player.chiliTimer.toFixed(1)}s</span>`;
+    if (player.magnetTimer > 0) badges += `<span class="doodle-pill bg-sky-400 text-white px-2 py-0.5 text-[10px] font-bold">🧲 ${player.magnetTimer.toFixed(1)}s</span>`;
+    if (player.shield) badges += `<span class="doodle-pill bg-cyan-300 text-zinc-900 px-2 py-0.5 text-[10px] font-bold">🫧 SHIELD</span>`;
     powerupBadges.innerHTML = badges;
+
+    hudMissions.innerHTML = runMissions.map(m => {
+      const cur = Math.min(m.target, m.cur || 0);
+      return `<div class="flex justify-between items-center text-[11px] font-bold ${m.done ? 'text-emerald-700 line-through' : 'text-zinc-800'}"><span>${m.done ? '✅' : '🎯'} ${m.label}</span><span>${cur}/${m.target}</span></div>`;
+    }).join('');
   }
 
   function prankNPC(npc) {
     npc.panicked = true; npc.panicTimer = 3.0;
     npc.bubble = NPC_LINES[Math.floor(Math.random() * NPC_LINES.length)];
-    pranks++; runCoins += 5; bumpCombo();
+    pranks++; addCoins(5); bumpCombo();
     addScore(80, npc.x, npc.y - 55, `PRANK! +${80 * combo}`);
-    playPanic();
-    speak(npc.bubble, 1.35, 1.2, false);
+    playPanic(); speak(npc.bubble, 1.35, 1.2, false);
     spawnBurst(npc.x, npc.y - 16, getActiveShitHex(), 9);
   }
 
   function collectPickup(p) {
     bumpCombo();
-    if (p.type === 'coin') {
-      runCoins += 3;
-      addScore(25, p.x, p.y, '+3 🪙');
-      spawnBurst(p.x, p.y, '#facc15', 5);
-      playCoin();
-    } else if (p.type === 'burger' || p.type === 'sandwich') {
+    const tacoMul = 1 + (saveData.upgrades.tacoMastery || 0) * 0.14;
+    if (p.type === 'coin') { addCoins(3); addScore(25, p.x, p.y, `+${feverTimer > 0 ? 6 : 3} 🪙`); spawnBurst(p.x, p.y, '#facc15', 5); playCoin(); }
+    else if (p.type === 'burger' || p.type === 'sandwich') {
       player.gas = Math.min(100, player.gas + (p.type === 'burger' ? 22 : 18));
-      player.shit = Math.min(100, player.shit + 24);
-      player.turbo = Math.min(100, player.turbo + 9);
-      addScore(50, p.x, p.y);
-      spawnBurst(p.x, p.y, '#a3e635', 7);
-      playEat(false);
+      player.shit = Math.min(100, player.shit + 24 * tacoMul); player.turbo = Math.min(100, player.turbo + 9 * tacoMul);
+      addScore(50, p.x, p.y); spawnBurst(p.x, p.y, '#a3e635', 7); playEat(false);
     } else if (p.type === 'taco' || p.type === 'burrito') {
-      player.gas = Math.min(100, player.gas + 32);
-      player.shit = Math.min(100, player.shit + 35);
-      player.turbo = Math.min(100, player.turbo + 16);
-      player.chiliTimer = Math.max(player.chiliTimer, 1.8);
-      addScore(90, p.x, p.y);
-      spawnBurst(p.x, p.y, '#fb923c', 11);
-      playEat(true);
+      player.gas = Math.min(100, player.gas + 32); player.shit = Math.min(100, player.shit + 35 * tacoMul);
+      player.turbo = Math.min(100, player.turbo + 16 * tacoMul); player.chiliTimer = Math.max(player.chiliTimer, 1.8);
+      addScore(90, p.x, p.y); spawnBurst(p.x, p.y, '#fb923c', 11); playEat(true);
     } else if (p.type === 'bean') {
-      player.turbo = Math.min(100, player.turbo + 35);
-      player.gas = Math.min(100, player.gas + 20);
-      player.shit = Math.min(100, player.shit + 20);
-      runCoins += 10;
-      addScore(200, p.x, p.y, 'GOLDEN BEAN! +10🪙');
-      spawnBurst(p.x, p.y, '#facc15', 14);
-      playChime();
+      player.turbo = Math.min(100, player.turbo + 35 * tacoMul); player.gas = Math.min(100, player.gas + 20);
+      player.shit = Math.min(100, player.shit + 20); addCoins(10);
+      addScore(200, p.x, p.y, 'GOLDEN BEAN! +10🪙'); spawnBurst(p.x, p.y, '#facc15', 14); playChime();
     } else if (p.type === 'chili') {
       player.chiliTimer = 5.0; player.invulnTimer = Math.max(player.invulnTimer, 5.2);
       player.gas = 100; player.shit = 100;
-      addScore(150, p.x, p.y, 'MEGA CHILI!!');
-      spawnBurst(p.x, p.y, '#ef4444', 16);
-      playEat(true);
+      addScore(150, p.x, p.y, 'MEGA CHILI!!'); spawnBurst(p.x, p.y, '#ef4444', 16); playEat(true);
     } else if (p.type === 'shield') {
-      player.shield = true;
-      addScore(75, p.x, p.y, 'BUBBLE SHIELD!');
-      spawnBurst(player.x, player.y, '#38bdf8', 12);
-      playChime();
+      player.shield = true; addScore(75, p.x, p.y, 'BUBBLE SHIELD!');
+      spawnBurst(player.x, player.y, '#38bdf8', 12); playChime();
     } else if (p.type === 'magnet') {
-      player.magnetTimer = 7.5;
-      addScore(75, p.x, p.y, 'FOOD MAGNET!');
-      spawnBurst(p.x, p.y, '#c084fc', 12);
-      playChime();
+      player.magnetTimer = 7.5; addScore(75, p.x, p.y, 'FOOD MAGNET!');
+      spawnBurst(player.x, player.y, '#c084fc', 12); playChime();
     } else if (p.type === 'soda') {
       player.gas = Math.min(100, player.gas + 25);
-      shockwaves.push({ x: player.x, y: player.y, r: 20, life: 1.0 });
-      screenShake = 9;
-      addScore(120, p.x, p.y, 'BURP SHOCKWAVE!');
-      playBurpShockwave();
+      shockwaves.push({ x: player.x, y: player.y, r: 20, life: 1.0 }); screenShake = 9;
+      addScore(120, p.x, p.y, 'BURP SHOCKWAVE!'); playBurpShockwave();
     }
   }
 
   // =========================================================================
-  // DRAWING
+  // DRAWING (3-TIER PARALLAX + FEVER OVERLAY + BOSS)
   // =========================================================================
   function draw() {
     ctx.save();
@@ -1694,6 +2520,11 @@
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
     sky.addColorStop(0, biome.skyTop); sky.addColorStop(1, biome.skyBot);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, GROUND_Y);
+
+    if (feverTimer > 0) {
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.14 + Math.sin(timeElapsed * 12) * 0.06})`;
+      ctx.fillRect(0, 0, W, GROUND_Y);
+    }
 
     ctx.strokeStyle = currentBiomeIdx === 5 || currentBiomeIdx === 4 ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.05)';
     ctx.lineWidth = 1;
@@ -1714,6 +2545,8 @@
       });
     }
 
+    // Tier 1 (Far) & Tier 2 (Mid) Parallax Scenery
+    drawFarScenery();
     drawBiomeScenery();
 
     // Ground
@@ -1724,17 +2557,24 @@
     ctx.fillStyle = '#fde047';
     for (let x = -(scrollX % 90); x < W; x += 90) ctx.fillRect(x, GROUND_Y + GROUND_H * 0.62, 46, 7);
 
+    // Tier 3 (Foreground) Street Lamps & Bushes
+    drawForegroundProps();
+
+    groundStains.forEach(st => {
+      ctx.save(); ctx.globalAlpha = Math.max(0, st.life / st.maxLife) * 0.85;
+      ctx.fillStyle = st.color; ctx.beginPath(); ctx.ellipse(st.x, GROUND_Y + 8, st.w * 0.5, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    });
+
     trampolines.forEach(tr => drawTrampoline(tr));
     npcs.forEach(npc => drawNPC(npc));
     shops.forEach(sh => drawShop(sh));
-
     shockwaves.forEach(sw => {
       ctx.save(); ctx.strokeStyle = `rgba(74,222,128,${sw.life})`; ctx.lineWidth = 10;
       ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     });
-
     pickups.forEach(p => drawPickup(p));
     hazards.forEach(h => drawHazard(h));
+    if (boss) drawBoss(boss);
 
     warningArrows.forEach(w => {
       if (Math.floor(timeElapsed * 14) % 2 === 0) {
@@ -1754,12 +2594,23 @@
 
     particles.forEach(pt => {
       ctx.save(); ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
-      if (pt.outline) { ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2; ctx.stroke(); }
+      ctx.fillStyle = pt.color;
+      if (pt.shape === 'rect') {
+        ctx.fillRect(pt.x - pt.r * 0.6, pt.y - pt.r * 0.6, pt.r * 1.2, pt.r * 1.2);
+        if (pt.outline) { ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2; ctx.strokeRect(pt.x - pt.r * 0.6, pt.y - pt.r * 0.6, pt.r * 1.2, pt.r * 1.2); }
+      } else {
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        if (pt.outline) { ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2; ctx.stroke(); }
+      }
       ctx.restore();
     });
 
-    if (gameState !== 'gameover') drawPlayer();
+    if (gameState !== 'gameover' && netRole !== 'solo' && remote.connected) {
+      drawFlyer(remote, remote.skin, remote.name, true);
+    }
+    if (gameState !== 'gameover') {
+      drawFlyer(player, saveData.selectedSkin, saveData.playerName, false);
+    }
 
     floatingTexts.forEach(ft => {
       ctx.save(); ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
@@ -1768,6 +2619,22 @@
       ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
     });
 
+    ctx.restore();
+  }
+
+  function drawFarScenery() {
+    ctx.save();
+    ctx.fillStyle = currentBiomeIdx === 5 ? 'rgba(99,102,241,0.28)' : currentBiomeIdx === 4 ? 'rgba(88,28,135,0.45)' : 'rgba(24,24,27,0.12)';
+    const step = 240, off = -((scrollX * 0.12) % step);
+    for (let x = off; x < W + step; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y);
+      ctx.lineTo(x + 90, GROUND_Y - 125);
+      ctx.lineTo(x + 190, GROUND_Y - 85);
+      ctx.lineTo(x + 260, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -1795,9 +2662,7 @@
       }
     } else if (currentBiomeIdx === 3) {
       const step = 200, off = -((scrollX * 0.3) % step);
-      for (let x = off; x < W + step; x += step) {
-        ctx.font = '56px sans-serif'; ctx.fillText('🌴', x, GROUND_Y - 6);
-      }
+      for (let x = off; x < W + step; x += step) { ctx.font = '56px sans-serif'; ctx.fillText('🌴', x, GROUND_Y - 6); }
     } else if (currentBiomeIdx === 6) {
       const step = 190, off = -((scrollX * 0.35) % step);
       for (let x = off; x < W + step; x += step) {
@@ -1810,44 +2675,57 @@
     ctx.restore();
   }
 
-  function drawShop(sh) {
-    if (sh.collected) return;
-    ctx.save();
-    ctx.translate(sh.x, sh.y);
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 3.5;
-    // Floating balloon sign strings
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(16, -18); ctx.moveTo(sh.w - 16, 0); ctx.lineTo(sh.w - 16, -18); ctx.stroke();
-    // Main shop banner
-    ctx.fillStyle = sh.color;
-    ctx.beginPath(); ctx.roundRect(0, 0, sh.w, sh.h, 14); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = sh.accent;
-    ctx.beginPath(); ctx.roundRect(6, 6, sh.w - 12, sh.h - 12, 9); ctx.fill();
-    ctx.fillStyle = '#18181b';
-    ctx.font = 'bold 16px Fredoka';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${sh.icon} ${sh.name}`, sh.w / 2, 30);
-    ctx.font = 'bold 11px Fredoka';
-    ctx.fillStyle = '#15803d';
-    ctx.fillText('BOOST + 25🪙', sh.w / 2, 48);
+  function drawForegroundProps() {
+    ctx.save(); ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2.5;
+    const step = 290, off = -((scrollX * 0.72) % step);
+    for (let x = off; x < W + step; x += step) {
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.arc(x + 14, GROUND_Y - 2, 16, Math.PI, 0); ctx.arc(x + 34, GROUND_Y - 2, 20, Math.PI, 0); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(x + 110, GROUND_Y - 58, 6, 58);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(x + 113, GROUND_Y - 62, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
   }
 
-  function drawPlayer() {
-    ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
-    const skin = saveData.selectedSkin;
-    const isFlash = player.invulnTimer > 0 && Math.floor(timeElapsed * 16) % 2 === 0 && player.turboTimer <= 0 && player.chiliTimer <= 0;
-    if (isFlash) ctx.globalAlpha = 0.55;
+  function drawBoss(b) {
+    ctx.save(); ctx.translate(b.x, b.y);
+    if (b.telegraph) {
+      ctx.strokeStyle = 'rgba(244,63,94,0.8)'; ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.moveTo(-42, 0); ctx.lineTo(-260, 0); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = b.color; ctx.strokeStyle = '#18181b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '46px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(b.icon, 0, 2);
+    ctx.restore();
+  }
 
-    // Relief sparkle aura
-    if (player.reliefTimer > 0) {
+  function drawShop(sh) {
+    if (sh.collected) return;
+    ctx.save(); ctx.translate(sh.x, sh.y); ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(16, -18); ctx.moveTo(sh.w - 16, 0); ctx.lineTo(sh.w - 16, -18); ctx.stroke();
+    ctx.fillStyle = sh.color; ctx.beginPath(); ctx.roundRect(0, 0, sh.w, sh.h, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = sh.accent; ctx.beginPath(); ctx.roundRect(6, 6, sh.w - 12, sh.h - 12, 9); ctx.fill();
+    ctx.fillStyle = '#18181b'; ctx.font = 'bold 16px Fredoka'; ctx.textAlign = 'center';
+    ctx.fillText(`${sh.icon} ${sh.name}`, sh.w / 2, 30);
+    ctx.font = 'bold 11px Fredoka'; ctx.fillStyle = '#15803d';
+    ctx.fillText(netRole !== 'solo' ? 'BOOST + REVIVE!' : 'BOOST + 25🪙', sh.w / 2, 48);
+    ctx.restore();
+  }
+
+  function drawFlyer(f, skin, label, isRemote) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.angle || 0);
+    if (f.downed) ctx.globalAlpha = 0.45;
+    else if (!isRemote && f.invulnTimer > 0 && Math.floor(timeElapsed * 16) % 2 === 0 && f.turboTimer <= 0 && f.chiliTimer <= 0) ctx.globalAlpha = 0.55;
+
+    if (f.reliefTimer > 0) {
       ctx.fillStyle = 'rgba(74,222,128,0.28)';
       ctx.beginPath(); ctx.arc(0, 0, 48 + Math.sin(timeElapsed * 14) * 5, 0, Math.PI * 2); ctx.fill();
     }
-    if (player.chiliTimer > 0) {
-      ctx.fillStyle = 'rgba(239,68,68,0.35)';
+    if (f.chiliTimer > 0 || feverTimer > 0) {
+      ctx.fillStyle = feverTimer > 0 ? 'rgba(250,204,21,0.38)' : 'rgba(239,68,68,0.35)';
       ctx.beginPath(); ctx.arc(0, 0, 44 + Math.sin(timeElapsed * 20) * 5, 0, Math.PI * 2); ctx.fill();
     }
     if (skin === 'hero') {
@@ -1861,7 +2739,7 @@
     ctx.beginPath(); ctx.roundRect(-22, 12, 14, 18, 6); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.roundRect(-2, 14, 14, 16, 6); ctx.fill(); ctx.stroke();
 
-    ctx.fillStyle = skin === 'golden' ? '#facc15' : skin === 'space' ? '#f8fafc' : skin === 'hero' ? '#2563eb' : '#ffffff';
+    ctx.fillStyle = skin === 'golden' ? '#facc15' : skin === 'space' ? '#f8fafc' : skin === 'hero' ? '#2563eb' : (isRemote ? '#bae6fd' : '#ffffff');
     ctx.beginPath(); ctx.ellipse(-2, 2, 28, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
     ctx.fillStyle = skin === 'golden' ? '#fde047' : '#fed7aa';
@@ -1873,39 +2751,40 @@
     }
     if (skin === 'hero') { ctx.fillStyle = '#dc2626'; ctx.fillRect(12, -18, 22, 8); }
 
-    // Dynamic Facial Expressions
-    ctx.fillStyle = '#18181b';
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 2.4;
-    if (player.face === 'dizzy') {
+    ctx.fillStyle = '#18181b'; ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2.4;
+    if (f.face === 'dizzy' || f.downed) {
       ctx.font = 'bold 11px Fredoka';
       ctx.fillText('X', 14, -10); ctx.fillText('X', 23, -10);
       ctx.beginPath(); ctx.arc(22, -2, 4, 0, Math.PI * 2); ctx.stroke();
-    } else if (player.face === 'relief') {
+    } else if (f.face === 'relief') {
       ctx.beginPath(); ctx.arc(17, -12, 3, Math.PI, 0); ctx.stroke();
       ctx.beginPath(); ctx.arc(26, -12, 3, Math.PI, 0); ctx.stroke();
       ctx.beginPath(); ctx.arc(22, -6, 6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
     } else {
       ctx.beginPath(); ctx.arc(25, -14, 2.8, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(17, -14, 2.2, 0, Math.PI * 2); ctx.fill();
-      if (player.face === 'strain') {
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(17, -6, 12, 6); ctx.strokeRect(17, -6, 12, 6);
-      } else if (player.face === 'greedy') {
-        ctx.fillStyle = '#f43f5e';
-        ctx.beginPath(); ctx.arc(24, -1, 4.5, 0, Math.PI); ctx.fill(); ctx.stroke();
-      } else if (player.face === 'turbo') {
-        ctx.beginPath(); ctx.arc(23, -3, 5, 0, Math.PI * 2); ctx.stroke();
-      } else {
-        ctx.beginPath(); ctx.arc(23, -7, 5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
-      }
+      if (f.face === 'strain') { ctx.fillStyle = '#fff'; ctx.fillRect(17, -6, 12, 6); ctx.strokeRect(17, -6, 12, 6); }
+      else if (f.face === 'greedy') { ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(24, -1, 4.5, 0, Math.PI); ctx.fill(); ctx.stroke(); }
+      else if (f.face === 'turbo') { ctx.beginPath(); ctx.arc(23, -3, 5, 0, Math.PI * 2); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.arc(23, -7, 5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
     }
 
-    if (player.shield) {
+    if (f.shield) {
       ctx.strokeStyle = '#38bdf8'; ctx.fillStyle = 'rgba(56,189,248,0.18)'; ctx.lineWidth = 3.5;
       ctx.beginPath(); ctx.arc(2, -2, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+
+    if (netRole !== 'solo') {
+      ctx.save();
+      ctx.font = 'bold 12px Fredoka'; ctx.textAlign = 'center';
+      ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3.5;
+      const tag = f.downed ? `👻 ${label}` : label;
+      ctx.strokeText(tag, f.x, f.y - 42);
+      ctx.fillStyle = isRemote ? '#7dd3fc' : '#fde047';
+      ctx.fillText(tag, f.x, f.y - 42);
+      ctx.restore();
+    }
   }
 
   function drawPickup(p) {
@@ -1920,6 +2799,11 @@
   function drawHazard(h) {
     ctx.save(); ctx.translate(h.x, h.y); ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3;
     if (h.type === 'storm') {
+      if (h.boltTelegraph) {
+        ctx.strokeStyle = 'rgba(253,224,71,0.85)'; ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, 74); ctx.stroke();
+        ctx.setLineDash([]); ctx.strokeStyle = '#18181b';
+      }
       ctx.fillStyle = '#475569';
       ctx.beginPath(); ctx.arc(-16, 4, 22, 0, Math.PI * 2); ctx.arc(6, -10, 26, 0, Math.PI * 2); ctx.arc(28, 4, 20, 0, Math.PI * 2);
       ctx.fill(); ctx.stroke();
@@ -1940,6 +2824,9 @@
       ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(26, -16); ctx.lineTo(16, 0); ctx.lineTo(26, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (h.type === 'drone') {
       ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛸', 0, 0);
+    } else if (h.type === 'bossproj') {
+      ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(h.proj === 'egg' ? '🥚' : h.proj === 'zap' ? '⚡' : '🪠', 0, 0);
     }
     ctx.restore();
   }
@@ -1960,8 +2847,6 @@
     ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-3 + legSwing, 16); ctx.moveTo(3, 0); ctx.lineTo(3 - legSwing, 16); ctx.stroke();
     ctx.fillStyle = npc.shirt; ctx.beginPath(); ctx.roundRect(-9, -22, 18, 22, 6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(0, -32, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    // NPC Facial Expressions
     ctx.fillStyle = '#18181b';
     if (npc.panicked) {
       ctx.beginPath(); ctx.arc(-3, -34, 2.2, 0, Math.PI * 2); ctx.arc(3, -34, 2.2, 0, Math.PI * 2); ctx.fill();
